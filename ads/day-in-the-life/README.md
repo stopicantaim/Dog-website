@@ -13,12 +13,12 @@ end card with the badge, services, phone number and website.
 Both videos have an original soundtrack (a bouncy ukulele-and-glockenspiel tune with
 sound effects timed to each scene), made entirely in code by `soundtrack.py`, so there's
 nothing licensed and it's free to use in paid ads. `soundtrack.m4a` is the audio on its own.
-Mixed to -14 LUFS, the level social platforms play at.
+Mixed to -18 LUFS (a little under the -14 social platforms aim for, so it plays softly).
 
 To put the sound back on a re-rendered video:
 
     python3 soundtrack.py soundtrack.wav
-    ffmpeg -i video.mp4 -i soundtrack.wav -map 0:v -map 1:a -c:v copy -af loudnorm=I=-14:TP=-1.5 -c:a aac -b:a 192k -shortest out.mp4
+    ffmpeg -i video.mp4 -i soundtrack.wav -map 0:v -map 1:a -c:v copy -af loudnorm=I=-18:TP=-2 -c:a aac -b:a 192k -shortest out.mp4
 
 ## Re-rendering
 `film.html` draws the video with Three.js using the site's own dog
