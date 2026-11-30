@@ -239,10 +239,10 @@ function mk(name){ const g = new T.Group(); g.visible = false; scene.add(g); set
   g.userData.drops = []; for(let k=0;k<10;k++){ const d = cyl(cloud,.012,.012,.1,MAT.sky,0,0,0,6); d.castShadow=false; g.userData.drops.push(d); }
 })();
 
-// a friendly cartoon sitter in a green Dillon's Pet Care shirt and cap, for the belly rubs
+// a friendly cartoon sitter in a coral Dillon's Pet Care shirt, for the belly rubs
 const guy = new T.Group(); guy.visible = false; scene.add(guy);
 (function(){
-  const skin = M("#e9b48e",.7), shirt = M("#2f5d3a",.85), jeans = M("#3d5a8a",.9), shoe = M("#2b2340",.7), hair = M("#4a3123",.9), white = M("#fffaf0",.8);
+  const skin = M("#e9b48e",.7), shirt = M("#ff6b4a",.85), jeans = M("#3d5a8a",.9), shoe = M("#2b2340",.7), hair = M("#4a3123",.9), white = M("#fffaf0",.8);
   const cap = (r,h,m,parent) => { const g = new T.Group(); const c = new T.Mesh(new T.CylinderGeometry(r,r,h,18),m); c.castShadow=true; g.add(c);
     [-1,1].forEach(s=>{ const e = new T.Mesh(new T.SphereGeometry(r,18,12),m); e.position.y = s*h/2; e.castShadow=true; g.add(e); }); parent.add(g); return g; };
   // kneeling legs: thighs forward, shins flat on the floor behind
@@ -264,9 +264,9 @@ const guy = new T.Group(); guy.visible = false; scene.add(guy);
   [-.2,.2].forEach(x=>{ const ear = new T.Mesh(new T.SphereGeometry(.045,10,8),skin); ear.position.set(x,0,0); head.add(ear); });
   [-.07,.07].forEach(x=>{ const e = new T.Mesh(new T.SphereGeometry(.024,10,8),M("#2b2340",.3)); e.position.set(x,.03,.18); head.add(e); });
   const smile = new T.Mesh(new T.TorusGeometry(.06,.012,8,16,Math.PI),M("#7a3a2a",.6)); smile.position.set(0,-.05,.18); smile.rotation.z = Math.PI; head.add(smile);
-  const capTop = new T.Mesh(new T.SphereGeometry(.21,24,12,0,Math.PI*2,0,Math.PI/2),shirt); capTop.position.y = .04; head.add(capTop);
-  const brim = new T.Mesh(new T.CylinderGeometry(.13,.13,.025,20),shirt); brim.scale.set(1,1,1.2); brim.position.set(0,.05,.17); head.add(brim);
-  const hr = new T.Mesh(new T.SphereGeometry(.2,16,10,0,Math.PI*2,Math.PI/2,.5),hair); hr.position.y = .01; hr.rotation.x = .4; head.add(hr);
+  // short brown hair: a cap of hair over the top and back, with a little swoop at the front
+  const hr = new T.Mesh(new T.SphereGeometry(.212,24,14,0,Math.PI*2,0,Math.PI*.5),hair); hr.position.set(0,.02,-.01); hr.rotation.x = -.25; hr.castShadow = true; head.add(hr);
+  const swoop = new T.Mesh(new T.SphereGeometry(.09,14,10),hair); swoop.scale.set(1.5,.55,1); swoop.position.set(.05,.17,.12); swoop.rotation.z = -.3; head.add(swoop);
   // arms: one rubbing the belly, one resting on a knee (each an upper arm + forearm + hand)
   function arm(){ const a = {up: cap(.065,.22,shirt,guy), fo: cap(.055,.2,skin,guy), hand: new T.Mesh(new T.SphereGeometry(.075,14,10),skin)};
     a.hand.castShadow = true; guy.add(a.hand); return a; }

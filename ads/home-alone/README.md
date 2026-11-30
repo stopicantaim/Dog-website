@@ -9,7 +9,7 @@ then fast cuts of everything the pup gets with Dillon.
 
 Shots: "POV: you leave for work 👋" (door shuts) · "staring at the door…" · "…for 8 hours"
 (clock spins) · "every. single. day. 😢" (rain cloud) · "Unless… 👀" (doorbell, door opens,
-colour floods back) · ZOOMIES ✔ · FETCH ✔ · WALKS ✔ · BELLY RUBS ✔ (a sitter in a green Dillon's shirt and cap rubs the pup's belly) · "and you get photos
+colour floods back) · ZOOMIES ✔ · FETCH ✔ · WALKS ✔ · BELLY RUBS ✔ (a sitter in a coral Dillon's shirt rubs the pup's belly) · "and you get photos
 all day 📸" (phone notification with a real photo) · end card: "Don't leave them home alone."
 
 The soundtrack (sad piano, door slam, ticking clock, rain, "womp womp", record scratch,
