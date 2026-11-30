@@ -164,7 +164,19 @@ function mk(name){ const g = new T.Group(); g.visible = false; scene.add(g); set
   box(car,1.25,.08,1.15,MAT.gold,-.15,1.27,0);
   [[-.75,.55],[.42,.55],[-.75,-.55],[.42,-.55]].forEach(([x,z])=>box(car,.08,.55,.08,MAT.gold,x,1.0,z));
   box(car,.05,.42,1.05,MAT.glass,.44,1.0,0);
-  g.userData.wheels = [[-.8,.6],[.8,.6],[-.8,-.6],[.8,-.6]].map(([x,z])=>{ const w = cyl(car,.25,.25,.16,MAT.dark,x,.25,z); w.rotation.x = Math.PI/2; return w; });
+  // each wheel is a group that spins about its axle (the z axis), with a hubcap
+  // and spokes so you can see it roll
+  g.userData.wheels = [[-.8,.6],[.8,.6],[-.8,-.6],[.8,-.6]].map(([x,z])=>{
+    const w = new T.Group(); w.position.set(x,.25,z); car.add(w);
+    const tire = cyl(w,.25,.25,.16,MAT.dark,0,0,0,32); tire.rotation.x = Math.PI/2;
+    const side = z>0 ? 1 : -1;
+    const hub = cyl(w,.13,.13,.02,MAT.cream,0,0,side*.085,24); hub.rotation.x = Math.PI/2;
+    // three spokes out from the middle (not bars across it), so the pattern only
+    // repeats every 120° and the roll reads clearly forward at 30 fps
+    [0,1,2].forEach(k=>{ const a = k*2*Math.PI/3, sp = box(w,.04,.12,.015,MAT.dark,0,0,side*.098);
+      sp.position.x = -Math.sin(a)*.06; sp.position.y = Math.cos(a)*.06; sp.rotation.z = a; });
+    sph(w,.035,MAT.coral,0,0,side*.1);
+    return w; });
   sph(car,.08,MAT.cream,1.2,.6,.38); sph(car,.08,MAT.cream,1.2,.6,-.38);
   box(car,2.45,.06,1.22,MAT.dark,0,.25,0);
   // the "Dillon's" door logo
@@ -300,7 +312,8 @@ function renderAt(t){
     const g = sets.car, car = g.userData.car;
     const cx = lerp(-6, 6, u);
     car.position.set(cx, 0, .4);
-    g.userData.wheels.forEach(w=>w.rotation.y = 0); g.userData.wheels.forEach(w=>w.rotation.z = -lt*9);
+    // rolling forward (+x): turn clockwise seen from the camera, by distance / radius
+    g.userData.wheels.forEach(w=>{ w.rotation.set(0,0,-(cx+6)/.25); });
     car.position.y = Math.abs(Math.sin(lt*10))*.02;
     // the pup rides along, head out of the window
     D.dog.visible = true;
