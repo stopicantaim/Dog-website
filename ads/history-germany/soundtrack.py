@@ -1,0 +1,204 @@
+#!/usr/bin/env python3
+"""Original soundtrack for the "From badger hunter to belly rubs" history ad, made
+entirely in code (no samples, nothing licensed): a hunting-horn call and an oom-pah
+polka for 1600s Germany, birds, digging, cartoon woofs, a grumpy badger, a music box,
+fire crackles and a cuckoo clock, then a time-warp whoosh and a 128 bpm beat drop for
+today. Writes a 19.4 s 48 kHz stereo WAV.
+"""
+import numpy as np, wave, sys
+
+SR = 48000
+DUR = 19.4
+N = int(SR*DUR)
+L = np.zeros(N); R = np.zeros(N)
+rng = np.random.default_rng(7)
+
+def place(sig, t, gain=1.0, pan=0.0):
+    i = int(t*SR); j = min(N, i+len(sig))
+    if i >= N or j <= i: return
+    s = sig[:j-i]*gain
+    L[i:j] += s*np.cos((pan+1)*np.pi/4)*1.41
+    R[i:j] += s*np.sin((pan+1)*np.pi/4)*1.41
+
+def env(n, a=.005, r=.3):
+    t = np.arange(n)/SR
+    e = np.minimum(1, t/max(a,1e-4)) * np.exp(-t/max(r,1e-4))
+    return e
+
+def freq(note):
+    names = {'C':0,'C#':1,'D':2,'D#':3,'E':4,'F':5,'F#':6,'G':7,'G#':8,'A':9,'A#':10,'B':11}
+    n, o = note[:-1], int(note[-1])
+    return 440.0 * 2**((names[n] + 12*(o+1) - 69)/12)
+
+def pluck(f, dur=.6, bright=.5):
+    """Karplus-Strong string: a soft ukulele."""
+    n = int(SR*dur); p = max(2, int(SR/f))
+    buf = rng.uniform(-1,1,p)
+    # soften the attack a little
+    for _ in range(2): buf = .5*(buf + np.roll(buf,1))
+    out = np.empty(n); idx = 0
+    decay = .996 - (1-bright)*.004
+    for k in range(n):
+        v = buf[idx]; nxt = buf[(idx+1)%p]
+        out[k] = v; buf[idx] = decay*.5*(v+nxt); idx = (idx+1)%p
+    return out*env(n, .002, dur*.9)
+
+def bell(f, dur=1.2):
+    """Glockenspiel: a sine with a couple of bright partials."""
+    t = np.arange(int(SR*dur))/SR
+    s = np.sin(2*np.pi*f*t) + .35*np.sin(2*np.pi*f*2.76*t)*np.exp(-t*6) + .18*np.sin(2*np.pi*f*5.4*t)*np.exp(-t*12)
+    return s*env(len(t), .001, .45)
+
+def bass(f, dur=.45):
+    t = np.arange(int(SR*dur))/SR
+    s = np.sin(2*np.pi*f*t) + .3*np.sin(2*np.pi*2*f*t)
+    return s*env(len(t), .01, .22)
+
+def kick():
+    t = np.arange(int(SR*.25))/SR
+    f = 120*np.exp(-t*18)+45
+    return np.sin(2*np.pi*np.cumsum(f)/SR)*np.exp(-t*14)
+
+def shaker(dur=.06):
+    n = int(SR*dur); s = rng.uniform(-1,1,n)
+    s = s - np.concatenate([[0], s[:-1]])          # brighter
+    s = np.convolve(s, np.ones(3)/3, 'same')       # ...but not harsh
+    return s*env(n, .004, .02)
+
+def noise_burst(dur, lo=.0, decay=.04):
+    n = int(SR*dur); s = rng.uniform(-1,1,n)
+    if lo: s = np.convolve(s, np.ones(int(lo))/lo, 'same')
+    return s*env(n, .002, decay)
+
+def sweep(f0, f1, dur, shape='sine', decay=None):
+    t = np.arange(int(SR*dur))/SR
+    f = f0*(f1/f0)**(t/dur)
+    ph = 2*np.pi*np.cumsum(f)/SR
+    s = np.sin(ph) if shape=='sine' else np.sign(np.sin(ph))*.5
+    e = np.minimum(1, t/.01)*np.minimum(1, (dur-t)/.03)
+    if decay: e *= np.exp(-t/decay)
+    return s*e
+
+
+def piano(f, dur=1.6):
+    t = np.arange(int(SR*dur))/SR
+    s = np.sin(2*np.pi*f*t) + .4*np.sin(2*np.pi*2*f*t)*np.exp(-t*3) + .15*np.sin(2*np.pi*3*f*t)*np.exp(-t*5)
+    return s*env(len(t), .004, .7)
+def clap():
+    n = int(SR*.12); s = rng.uniform(-1,1,n)
+    e = np.zeros(n)
+    for o in (0, int(SR*.008), int(SR*.017)): e[o:] += np.exp(-np.arange(n-o)/SR/.012)
+    return np.convolve(s, np.ones(4)/4, 'same')*e*.6
+def whoosh(dur=.3):
+    n = int(SR*dur); s = np.convolve(rng.uniform(-1,1,n), np.ones(30)/30, 'same')
+    return s*np.sin(np.pi*np.arange(n)/n)**2
+
+
+# timeline (s): forest 0 · name 2.6 · burrow 5.2 · bark 7.8 · hearth 10.1 · today 12.5 (belly rubs 13.85) · end 15.4
+def accordion(f, dur):
+    """Reedy accordion: a few saw-ish harmonics, two voices a hair apart, gentle tremolo."""
+    t = np.arange(int(SR*dur))/SR
+    s = np.zeros_like(t)
+    for det in (1.0, 1.004):
+        for h, a in [(1,1),(2,.5),(3,.33),(4,.22),(5,.12)]:
+            s += a*np.sin(2*np.pi*f*det*h*t)
+    s *= 1 + .12*np.sin(2*np.pi*5.5*t)
+    e = np.minimum(1, t/.02)*np.minimum(1, (dur-t)/.04)
+    return s*e*.25
+def tuba(f, dur=.3):
+    t = np.arange(int(SR*dur))/SR
+    s = np.sin(2*np.pi*f*t) + .5*np.sin(2*np.pi*2*f*t) + .2*np.sin(2*np.pi*3*f*t)
+    return s*np.minimum(1, t/.015)*np.exp(-t/.18)
+def horn(f, dur):
+    t = np.arange(int(SR*dur))/SR
+    s = np.sin(2*np.pi*f*t) + .45*np.sin(2*np.pi*2*f*t) + .2*np.sin(2*np.pi*3*f*t) + .08*np.sin(2*np.pi*4*f*t)
+    return s*np.minimum(1, t/.06)*np.minimum(1, (dur-t)/.08)*(1+.04*np.sin(2*np.pi*5*t))
+def bark(f0=520):
+    """A cartoon 'woof': a quick falling buzzy tone with a puff of breath."""
+    d = .16; t = np.arange(int(SR*d))/SR
+    f = f0*np.exp(-t*5.5)
+    ph = 2*np.pi*np.cumsum(f)/SR
+    s = np.sin(ph) + .6*np.sin(2*ph) + .35*np.sin(3*ph) + .2*np.sin(5*ph)
+    s = np.tanh(s*1.6)
+    s += rng.uniform(-1,1,len(t))*.25
+    s = np.convolve(s, np.ones(6)/6, 'same')
+    return s*np.minimum(1, t/.006)*np.exp(-t/.06)
+def chirp(f0, f1, d=.07):
+    return sweep(f0, f1, d)*np.sin(np.pi*np.arange(int(SR*d))/int(SR*d))
+
+# ── 1600s: hunting horn, then an oom-pah polka ─────────────────
+for t0, n, d in [(.05,'G4',.28),(.35,'D5',.28),(.65,'G5',.7)]:
+    place(horn(freq(n), d), t0, .17, pan=-.15)
+BPM = 116; BEAT = 60/BPM
+POL = [('G',['G3','B3','D4'],'G2','D2'),('D',['F#3','A3','D4'],'D2','A1'),('D',['F#3','A3','D4'],'D2','A1'),('G',['G3','B3','D4'],'G2','D2')]
+TUNE = ['B4','D5','G5','D5', 'A4','C5','F#5','D5', 'C5','A4','F#4','A4', 'B4','G4','D5','G4']
+t = 1.4; k = 0
+while t < 10.0:
+    name, ch, r1, r2 = POL[(k//4)%4]
+    place(tuba(freq(r1 if k%2==0 else r2), .34), t, .32)                 # oom
+    for j, n in enumerate(ch): place(accordion(freq(n), .2), t+BEAT/2, .07, pan=-.2)   # pah
+    place(accordion(freq(TUNE[k%16]), BEAT*.9), t, .11, pan=.2)
+    if k%2==1: place(shaker(), t+BEAT/2, .03, pan=.4)
+    t += BEAT; k += 1
+# forest birds
+for tt, f0, f1 in [(1.0,3200,4200),(1.12,3300,4400),(1.9,2800,3600),(2.05,2900,3800),(4.4,3400,4600)]:
+    place(chirp(f0, f1), tt, .05, pan=.5)
+# "Dachs" / "Hund" chips pop in, then a little ta-da
+place(bell(freq('E6'), .6), 2.75, .14); place(bell(freq('G6'), .6), 3.4, .14)
+for j, n in enumerate(['G5','B5','D6']): place(bell(freq(n), 1.0), 4.05 + j*.07, .12)
+# burrow: pitter-patter, then digging and a slide-whistle dive
+for k2 in range(10): place(noise_burst(.02, lo=4, decay=.006), 5.3 + k2*.17, .1, pan=-.2)
+for k2 in range(6): place(noise_burst(.09, lo=12, decay=.03), 6.75 + k2*.12, .16, pan=.15)
+place(sweep(1400, 350, .55), 6.9, .06)
+# bark scene: WOOF x4, and a grumpy badger "hmph"
+for tt, f0 in [(8.25,540),(8.65,500),(9.05,560),(9.5,480)]: place(bark(f0), tt, .45, pan=-.1)
+place(sweep(220, 150, .35, 'square')*np.exp(-np.arange(int(SR*.35))/SR/.2), 8.8, .05, pan=.3)
+# hearth: soft music box, fire crackles, and a cuckoo clock
+mb = ['D5','B4','G4','B4','A4','F#4','D4','F#4','G4']
+for j, n in enumerate(mb): place(bell(freq(n), 1.2), 10.25 + j*.26, .1, pan=.2)
+for n in ['G3','B3','D4']: place(pluck(freq(n), 1.8, .3), 10.2, .06)
+place(bass(freq('G2'), 1.4), 10.2, .14)
+for k2 in range(28): place(noise_burst(.012, decay=.003), 10.15 + rng.uniform(0,2.3), rng.uniform(.04,.1), pan=rng.uniform(-.2,.2))
+for tt, n in [(11.3,'E5'),(11.55,'C#5')]:
+    tc = np.arange(int(SR*.22))/SR
+    place(np.sin(2*np.pi*freq(n)*tc)*np.minimum(1,tc/.01)*np.exp(-tc/.12)*1.0, tt, .2, pan=.4)
+
+# ── today: time-warp whoosh, then the beat drop ────────────────
+place(sweep(150, 2400, .55)*np.linspace(.2,1,int(SR*.55)), 12.0, .12)
+place(whoosh(.5), 12.2, .35)
+BPM = 128; BEAT = 60/BPM; BAR = 4*BEAT
+CH = [('C',['C4','E4','G4'],'C2'),('G',['G3','B3','D4'],'G2'),('Am',['A3','C4','E4'],'A2'),('F',['F3','A3','C4'],'F2')]
+MEL = [['G5','E5','G5','C6'],['B5','G5','D6','B5'],['C6','A5','E5','A5'],['A5','C6','F5','A5']]
+t = 12.5; ci = 0
+while t < 18.4:
+    name, notes, rt = CH[ci%4]
+    for b in range(4):
+        tb = t+b*BEAT
+        if tb >= 18.4: break
+        place(kick(), tb, .4)
+        if b%2: place(clap(), tb, .22, pan=-.1)
+        for h in (0,.5): place(shaker(), tb+h*BEAT, .035, pan=.4)
+        place(bass(freq(rt)*(1.5 if b==3 else 1), .3), tb+.5*BEAT, .26)
+        for j, n in enumerate(notes): place(pluck(freq(n), .35, .6), tb+.5*BEAT+j*.01, .06, pan=-.3)
+        place(bell(freq(MEL[ci%4][b]), .7), tb, .13, pan=.25)
+    t += BAR; ci += 1
+# belly rubs: the checkmark lands, squeaky toy
+place(whoosh(.3), 13.75, .25)
+for tt in (14.1, 14.45):
+    sq = np.concatenate([sweep(1100,1700,.1), sweep(1700,1150,.12)]); place(sq, tt, .07)
+place(whoosh(.32), 15.3, .3)
+# finish: a bright chord on C, with a last little "woof"
+fin = 18.4
+for j, n in enumerate(['C5','E5','G5','C6']): place(bell(freq(n), 1.0), fin + j*.06, .16)
+for n in ['C3','C4','E4','G4']: place(pluck(freq(n), 1.0, .5), fin, .1)
+place(kick(), fin, .4); place(bass(freq('C2'), .9), fin, .3)
+place(bark(560), fin+.35, .3)
+
+mix = np.stack([L, R], 1)
+mix[:int(SR*.03)] *= np.linspace(0,1,int(SR*.03))[:,None]
+mix[-int(SR*.5):] *= np.linspace(1,0,int(SR*.5))[:,None]
+mix = mix/np.max(np.abs(mix))*0.89
+out = sys.argv[1] if len(sys.argv) > 1 else "soundtrack.wav"
+with wave.open(out,'wb') as wv:
+    wv.setnchannels(2); wv.setsampwidth(2); wv.setframerate(SR); wv.writeframes((mix*32767).astype('<i2').tobytes())
+print("wrote", out)

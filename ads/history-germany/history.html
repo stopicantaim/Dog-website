@@ -1,0 +1,369 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@700;800&family=Caveat:wght@700&display=swap">
+<style>
+html,body{margin:0;background:#fff7ea;overflow:hidden}
+#stage{position:relative;overflow:hidden}
+canvas{display:block}
+.ov{position:absolute;inset:0;pointer-events:none;font-family:'Nunito',sans-serif;color:#2b2340}
+.tag{position:absolute;left:50%;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:.25em;text-align:center;width:90%}
+.clock{display:inline-block;background:#ffc845;border:.12em solid #2b2340;border-radius:999px;padding:.12em .7em;
+  font-family:'Fredoka',sans-serif;font-weight:700;box-shadow:.1em .1em 0 #2b2340}
+.cap{font-family:'Fredoka',sans-serif;font-weight:700;color:#fff;-webkit-text-stroke:.06em #2b2340;paint-order:stroke fill;
+  text-shadow:.07em .07em 0 #2b2340;line-height:1.02}
+.brand{position:absolute;display:flex;align-items:center;gap:.35em;font-family:'Fredoka',sans-serif;font-weight:700;
+  background:rgba(255,247,234,.94);border:.1em solid #2b2340;border-radius:999px;padding:.18em .7em .18em .25em}
+.brand img{height:1.6em}
+.end{position:absolute;inset:0;background:#fff7ea;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:.5em}
+.end h1{font-family:'Fredoka',sans-serif;font-weight:700;margin:0;line-height:1}
+.end .sv{display:flex;flex-wrap:wrap;justify-content:center;gap:.35em;max-width:92%}
+.end .sv span{background:#fff;border:.1em solid #2b2340;border-radius:999px;padding:.2em .7em;font-weight:800;box-shadow:.08em .08em 0 #2b2340}
+.end .cta{background:#ff6b4a;color:#fff;border:.12em solid #2b2340;border-radius:999px;padding:.3em 1em;font-family:'Fredoka',sans-serif;font-weight:700;box-shadow:.12em .12em 0 #2b2340}
+.end .hand{font-family:'Caveat',cursive;color:#ff6b4a}
+.stamp{display:inline-block;font-family:Fredoka,sans-serif;font-weight:700;font-size:1.5em;letter-spacing:.08em;color:#8a3b2a;background:rgba(255,247,234,.92);border:.14em solid #8a3b2a;border-radius:.3em;padding:.1em .6em;transform:rotate(-3deg);box-shadow:.08em .08em 0 rgba(43,35,64,.5)}
+.zz{position:absolute;font-family:'Fredoka',sans-serif;font-weight:700;color:#fff;-webkit-text-stroke:.05em #2b2340;paint-order:stroke fill}
+</style>
+</head><body>
+<div id="stage"><div class="ov" id="ov"></div></div>
+<script src="http://localhost:8765/js/three.min.js?v=r128"></script>
+<script src="http://localhost:8765/js/services3d.js?v=film"></script>
+<script>
+"use strict";
+const T = THREE, P = new URLSearchParams(location.search);
+const W = +P.get("w")||1080, H = +P.get("h")||1920, U = Math.min(W,H)/1080;   // U scales overlays
+const stage = document.getElementById("stage"); stage.style.width=W+"px"; stage.style.height=H+"px";
+const ov = document.getElementById("ov"); ov.style.fontSize = (40*U)+"px";
+const col = h => new T.Color(h).convertSRGBToLinear();
+const renderer = new T.WebGLRenderer({antialias:true, preserveDrawingBuffer:true});
+renderer.setPixelRatio(1); renderer.setSize(W,H); renderer.outputEncoding = T.sRGBEncoding;
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = T.PCFSoftShadowMap;
+stage.insertBefore(renderer.domElement, ov);
+const scene = new T.Scene();
+const camera = new T.PerspectiveCamera(40, W/H, .05, 200);
+const hemi = new T.HemisphereLight(0xffffff, 0xcfc3a6, .7); scene.add(hemi);
+const sun = new T.DirectionalLight(0xfff1d6, .8); sun.position.set(-6,10,8); sun.castShadow = true;
+sun.shadow.mapSize.set(2048,2048); Object.assign(sun.shadow.camera,{left:-12,right:12,top:12,bottom:-12,far:60});
+sun.shadow.radius = 4; sun.shadow.bias=-.0006; scene.add(sun); scene.add(sun.target);
+const lamp = new T.PointLight(0xffc27a, 0, 9, 2); scene.add(lamp);
+
+const M = (c,r=.85,o={}) => new T.MeshStandardMaterial(Object.assign({color:col(c), roughness:r}, o));
+const MAT = {grass:M("#b9dca5",1), grass2:M("#a5d08f",1), wall:M("#efe1c2",.9), plank:M("#dccaa3",.95), roof:M("#ff6b4a",.75),
+  trim:M("#fffdf7",.8), door:M("#ffc845",.7), dark:M("#2b2340",.6), floor:M("#c48a52",.85), boards:M("#a8703f",.9),
+  cream:M("#fffaf0"), coral:M("#ff6b4a",.7), sky:M("#8fd3f4",.4), leaf:M("#5e9b5a",.9), leaf2:M("#77b76d",.9), trunk:M("#8a5a2b",.9),
+  path:M("#e7dccb",.95), road:M("#57536a",.95), line:M("#fffaf0",.9), gold:M("#ffc845",.6), ball:M("#c8e04a",.8), mint:M("#b8e986",.9),
+  green:M("#2f5d3a",.8), pine:M("#3f6b45",.9), pine2:M("#4f7d4f",.9), moss:M("#8fb87a",1), moss2:M("#5f8f4c",1), dirt:M("#a07a52",1), beam:M("#5a3a22",.8), stone:M("#b5aa9a",.95), glass:M("#dff2fb",.1,{transparent:true,opacity:.35}), wood:M("#9a6534",.8), roomwall:M("#f6ead0",.95)};
+const add = (g,mesh,x=0,y=0,z=0) => { mesh.position.set(x,y,z); mesh.castShadow = mesh.receiveShadow = true; g.add(mesh); return mesh; };
+const box = (g,w,h,d,m,x,y,z) => add(g,new T.Mesh(new T.BoxGeometry(w,h,d),m),x,y,z);
+const cyl = (g,rt,rb,h,m,x,y,z,seg=24) => add(g,new T.Mesh(new T.CylinderGeometry(rt,rb,h,seg),m),x,y,z);
+const sph = (g,r,m,x,y,z) => add(g,new T.Mesh(new T.SphereGeometry(r,24,18),m),x,y,z);
+function arch(w,h){ const s=new T.Shape(), r=w/2; s.moveTo(-r,0); s.lineTo(r,0); s.lineTo(r,h-r); s.absarc(0,h-r,r,0,Math.PI,false); s.lineTo(-r,0); return s; }
+function tree(g,x,z,s=1){ cyl(g,.12*s,.16*s,1.2*s,MAT.trunk,x,.6*s,z); sph(g,.7*s,MAT.leaf,x,1.55*s,z); sph(g,.5*s,MAT.leaf2,x+.35*s,1.3*s,z+.2*s); }
+
+// ── the star ──────────────────────────────────────────────────────
+const D = Services3D.buildDog({dogStyle:"blacktan", ink:"#2f5d3a"});
+D.dog.traverse(o=>{ if(o.isMesh) o.castShadow = true; });
+scene.add(D.dog);
+function dogPose(t, o){
+  // o: {walk:0..1, wag:speed, hop:height, headY, headX, tongue, lie}
+  o = o||{};
+  const w = o.walk||0, stride = Math.sin(t*15);
+  D.legs.forEach((h,k)=>{ h.rotation.x = w*(k===0||k===3 ? stride : -stride)*.6 + (o.lie ? (k<2?-1.35:1.35) : 0); });
+  D.pup.position.y = (o.hop||0) + w*Math.abs(Math.sin(t*15))*.04 + (o.lie ? -.2 : 0);
+  D.pup.rotation.set(0,0,0); D.pup.scale.set(1.12,1.12,1.12);
+  D.tail.rotation.z = Math.sin(t*(o.wag||12))*(o.lie ? .15 : .5); D.tail.rotation.x = -.15;
+  D.head.rotation.set(o.headX||0, o.headY||0, o.headZ||0);
+  D.ears.forEach((e,k)=>{ e.rotation.x = -(o.hop||0)*1.6 + w*Math.sin(t*15+k)*.15; });
+  D.tongue.visible = !!o.tongue;
+}
+
+
+// ── sets (each a group, shown one at a time) ──────────────────────
+const sets = {};
+function mk(name){ const g = new T.Group(); g.visible = false; scene.add(g); sets[name] = g; return g; }
+function pine(g,x,z,s=1){ cyl(g,.1*s,.14*s,.9*s,MAT.trunk,x,.45*s,z);
+  [[1.0,.9,1.25],[.78,.8,1.85],[.55,.7,2.4]].forEach(([r,h,y],k)=>{ const c = add(g,new T.Mesh(new T.ConeGeometry(r*s,h*s*1.4,10),k%2?MAT.pine2:MAT.pine),x,y*s,z); }); }
+
+// 1. the German forest, 1600s: pines, a half-timbered cottage, and a badger burrow
+(function(){
+  const g = mk("forest");
+  const gr = add(g,new T.Mesh(new T.CircleGeometry(40,64),MAT.moss)); gr.rotation.x = -Math.PI/2;
+  const path = add(g,new T.Mesh(new T.PlaneGeometry(14,1.3),MAT.dirt),-3,.005,.2); path.rotation.x = -Math.PI/2;
+  [[-7,-3,1.3],[-4.6,-4.2,1.6],[-2.2,-3.2,1.2],[.2,-4.6,1.7],[3.6,-3.4,1.4],[5.8,-5,1.8],[7.6,-2.6,1.2],[-9,-5.5,1.9],[1.8,-7,2],[-6,-8,2.1],
+   [-5.5,3.2,1.1],[5.4,2.4,1.0],[-9.5,1.5,1.3],[9.5,.5,1.4]].forEach(([x,z,s])=>pine(g,x,z,s));
+  // a half-timbered cottage in the trees
+  const hc = new T.Group(); hc.position.set(-2.8,0,-6.5); hc.rotation.y = .25; g.add(hc);
+  box(hc,2.8,1.9,2,MAT.cream,0,.95,0);
+  [[-1.38,0],[1.38,0],[-.45,0],[.45,0]].forEach(([x])=>box(hc,.1,1.9,.04,MAT.beam,x,.95,1.01));
+  box(hc,2.85,.1,.04,MAT.beam,0,.05,1.01); box(hc,2.85,.1,.04,MAT.beam,0,1.0,1.01); box(hc,2.85,.1,.04,MAT.beam,0,1.88,1.01);
+  [[-.92,1],[.92,-1]].forEach(([x,s])=>{ const b = box(hc,.08,1.05,.04,MAT.beam,x,.5,1.02); b.rotation.z = s*.75; });
+  box(hc,.5,.45,.05,MAT.sky,-.92,1.45,1.02); box(hc,.5,.45,.05,MAT.sky,.92,1.45,1.02);
+  box(hc,.55,.85,.05,MAT.wood,0,.43,1.02);
+  [-1,1].forEach(s=>{ const r = box(hc,1.95,.14,2.4,MAT.roof,s*.68,2.45,0); r.rotation.z = -s*.95; });
+  box(hc,.3,.8,.3,MAT.stone,.7,2.8,-.3);
+  // the burrow: a grassy mound with a dark hole facing the path
+  const mound = add(g,new T.Mesh(new T.SphereGeometry(1.1,32,16,0,Math.PI*2,0,Math.PI/2),MAT.moss2),2.6,0,0); mound.scale.y = .6;
+  const hole = add(g,new T.Mesh(new T.CylinderGeometry(.31,.31,.08,28),new T.MeshBasicMaterial({color:col("#1a120c")})),1.62,.27,0);
+  hole.rotation.z = Math.PI/2; hole.castShadow = false;
+  [[1.45,.55],[1.5,-.6],[1.3,.75]].forEach(([x,z])=>{ const d = add(g,new T.Mesh(new T.SphereGeometry(.22,14,10),MAT.dirt),x,0,z); d.scale.y = .45; });
+  // mushrooms + rocks
+  [[-1.2,1.1],[.6,-1.2],[-4.2,-1.1],[3.4,1.4]].forEach(([x,z])=>{ cyl(g,.03,.04,.12,MAT.cream,x,.06,z); const c = add(g,new T.Mesh(new T.SphereGeometry(.09,14,8,0,Math.PI*2,0,Math.PI/2),MAT.coral),x,.11,z); });
+  [[-2.5,1.3,.25],[4.2,-1.4,.35],[-6.3,-1.0,.3]].forEach(([x,z,r])=>{ const s = add(g,new T.Mesh(new T.DodecahedronGeometry(r),MAT.stone),x,r*.4,z); s.scale.y = .6; });
+  // the badger, who lives in the burrow
+  const b = new T.Group(); g.add(b); g.userData.badger = b;
+  const fur = M("#8d8a86",.9), blk = M("#2b2340",.6), wht = M("#fffaf0",.8);
+  const bd = add(b,new T.Mesh(new T.SphereGeometry(.3,20,14),fur),0,0,-.25); bd.scale.set(1,.7,1.4);
+  const hd = new T.Group(); hd.position.set(0,.06,.12); b.add(hd); b.userData.head = hd;
+  const hs = add(hd,new T.Mesh(new T.SphereGeometry(.2,20,14),wht)); hs.scale.set(1,.9,1.25);
+  [-1,1].forEach(s=>{ const st = add(hd,new T.Mesh(new T.SphereGeometry(.2,16,12),blk),s*.085,.04,-.01); st.scale.set(.42,.82,1.2);
+    const ey = add(hd,new T.Mesh(new T.SphereGeometry(.022,8,6),wht),s*.1,.06,.2);
+    const ear = add(hd,new T.Mesh(new T.SphereGeometry(.05,10,8),wht),s*.14,.15,-.06); });
+  add(hd,new T.Mesh(new T.SphereGeometry(.045,10,8),blk),0,-.02,.26);
+})();
+
+// 2. a cosy cottage hearth, a few years later
+(function(){
+  const g = mk("hearth");
+  box(g,8,.1,6,MAT.floor,0,-.05,0);
+  for(let z=-2.8;z<3;z+=.34) box(g,8,.004,.02,MAT.boards,0,.002,z);
+  add(g,new T.Mesh(new T.PlaneGeometry(8,3.4),MAT.roomwall),0,1.7,-2.5);
+  // timber beams on the wall
+  [-3.2,-1.8,1.8,3.2].forEach(x=>box(g,.14,3.4,.06,MAT.beam,x,1.7,-2.46));
+  box(g,8,.14,.06,MAT.beam,0,2.55,-2.46);
+  // the stone fireplace
+  box(g,2.0,1.35,.5,MAT.stone,0,.68,-2.25); box(g,2.3,.14,.6,MAT.beam,0,1.42,-2.22);
+  box(g,1.15,.8,.1,new T.MeshBasicMaterial({color:col("#1a120c")}),0,.45,-1.99);
+  box(g,1.4,2.2,.4,MAT.stone,0,2.5,-2.3);
+  const fire = new T.Group(); fire.position.set(0,.1,-1.86); g.add(fire); g.userData.fire = [];
+  [[0,.42,.18,"#ff8a3d"],[-.17,.3,.13,"#ffb347"],[.17,.32,.13,"#ffb347"],[0,.26,.1,"#ffe17a"]].forEach(([x,h,r,c])=>{
+    const f = new T.Mesh(new T.ConeGeometry(r,h,12),new T.MeshBasicMaterial({color:col(c)})); f.position.set(x,h/2,0); fire.add(f); g.userData.fire.push(f); });
+  [-.15,.15].forEach(x=>{ const l = cyl(g,.06,.06,.6,MAT.trunk,x,.08,-1.88); l.rotation.z = Math.PI/2; l.rotation.y = x*3; });
+  // a cuckoo clock (very German) on the wall
+  const ck = new T.Group(); ck.position.set(2.5,1.7,-2.44); g.add(ck);
+  box(ck,.5,.55,.14,MAT.wood,0,0,0);
+  [-1,1].forEach(s=>{ const r = box(ck,.4,.06,.2,MAT.beam,s*.16,.36,0); r.rotation.z = -s*.7; });
+  const face = cyl(ck,.14,.14,.02,MAT.cream,0,-.04,.08); face.rotation.x = Math.PI/2;
+  box(ck,.12,.1,.02,MAT.dark,0,.18,.08);
+  [-.08,.08].forEach(x=>{ cyl(ck,.008,.008,.6,MAT.dark,x,-.6,.04); cyl(ck,.04,.04,.14,MAT.gold,x,-.95,.04); });
+  // the cushion by the fire, and a little rug
+  const rug = cyl(g,1.3,1.3,.02,MAT.coral,.1,.011,-.6,48); rug.scale.z = .6;
+  cyl(g,.62,.66,.16,MAT.green,.2,.08,-.7,32);
+  // a wooden stool and a basket of logs
+  cyl(g,.22,.22,.06,MAT.wood,-1.9,.48,-1.6); [[-.12,-.1],[.12,-.1],[0,.12]].forEach(([a,b])=>cyl(g,.025,.025,.46,MAT.wood,-1.9+a,.23,-1.6+b,8));
+  cyl(g,.3,.26,.32,MAT.trunk,1.5,.16,-1.8);
+})();
+
+// 3. today in Smithfield: the cosy living room from the other ads
+(function(){
+  const g = mk("night");
+  box(g,8,.1,6,MAT.floor,0,-.05,0);
+  for(let z=-2.8;z<3;z+=.34) box(g,8,.004,.02,MAT.boards,0,.002,z);
+  add(g,new T.Mesh(new T.PlaneGeometry(8,3.2),MAT.roomwall),0,1.6,-2.5);
+  add(g,new T.Mesh(new T.PlaneGeometry(8,.85),MAT.green),0,.425,-2.49);
+  const win = new T.Group(); win.position.set(-1.6,1.75,-2.48); g.add(win);
+  box(win,1.3,1,.05,MAT.trim,0,0,0); add(win,new T.Mesh(new T.PlaneGeometry(1.15,.85),new T.MeshBasicMaterial({color:col("#bfe6f7")})),0,0,.03);
+  box(win,.04,.85,.02,MAT.trim,0,0,.05); box(win,1.15,.04,.02,MAT.trim,0,0,.05);
+  const rug = cyl(g,1.5,1.5,.02,MAT.gold,.2,.011,-.2,48); rug.scale.z = .6;
+  const bed = add(g,new T.Mesh(new T.TorusGeometry(.62,.2,16,40),MAT.green),.2,.18,-.3); bed.rotation.x = -Math.PI/2;
+  cyl(g,.6,.6,.1,MAT.cream,.2,.08,-.3);
+  cyl(g,.18,.14,.34,MAT.wood,-2.6,.17,-1.9); sph(g,.32,MAT.leaf,-2.6,.55,-1.9); sph(g,.22,MAT.leaf2,-2.48,.8,-1.84);
+  box(g,2.4,.48,.8,MAT.green,-1,.28,-2.0); box(g,2.4,.7,.22,MAT.green,-1,.68,-2.38);
+  box(g,1.0,.13,.66,MAT.cream,-1.55,.58,-1.95); box(g,1.0,.13,.66,MAT.cream,-.45,.58,-1.95);
+})();
+
+// a friendly cartoon sitter in a coral Dillon's Pet Care shirt, for the belly rubs
+const guy = new T.Group(); guy.visible = false; scene.add(guy);
+(function(){
+  const skin = M("#e9b48e",.7), shirt = M("#ff6b4a",.85), jeans = M("#3d5a8a",.9), shoe = M("#2b2340",.7), hair = M("#4a3123",.9), white = M("#fffaf0",.8);
+  const cap = (r,h,m,parent) => { const g = new T.Group(); const c = new T.Mesh(new T.CylinderGeometry(r,r,h,18),m); c.castShadow=true; g.add(c);
+    [-1,1].forEach(s=>{ const e = new T.Mesh(new T.SphereGeometry(r,18,12),m); e.position.y = s*h/2; e.castShadow=true; g.add(e); }); parent.add(g); return g; };
+  // kneeling legs: thighs forward, shins flat on the floor behind
+  [-.16,.16].forEach(x=>{ const th = cap(.1,.32,jeans,guy); th.position.set(x,.34,.12); th.rotation.x = 1.25;
+    const sh = cap(.09,.36,jeans,guy); sh.position.set(x,.1,-.12); sh.rotation.x = Math.PI/2;
+    const ft = new T.Mesh(new T.BoxGeometry(.14,.1,.22),shoe); ft.position.set(x,.06,-.38); ft.castShadow=true; guy.add(ft); });
+  // body, leaning in toward the pup
+  guy.userData.torso = new T.Group(); guy.userData.torso.position.set(0,.5,.08); guy.add(guy.userData.torso);
+  const T0 = guy.userData.torso;
+  const body = cap(.24,.34,shirt,T0); body.position.y = .3; body.scale.set(1,1,.8);
+  // a little paw-print logo on the shirt
+  const lc = document.createElement("canvas"); lc.width = lc.height = 128; const lx = lc.getContext("2d");
+  lx.fillStyle = "#fffaf0"; [[64,82,24],[38,50,11],[56,36,11],[74,36,11],[92,50,11]].forEach(([x,y,r])=>{ lx.beginPath(); lx.arc(x,y,r,0,Math.PI*2); lx.fill(); });
+  const lt = new T.CanvasTexture(lc); lt.encoding = T.sRGBEncoding;
+  const logoM = new T.Mesh(new T.PlaneGeometry(.16,.16), new T.MeshBasicMaterial({map:lt, transparent:true})); logoM.position.set(-.09,.4,.2); T0.add(logoM);
+  // head, face and cap
+  const head = new T.Group(); head.position.set(0,.82,.02); T0.add(head); guy.userData.head = head;
+  const hd = new T.Mesh(new T.SphereGeometry(.2,24,18),skin); hd.castShadow = true; head.add(hd);
+  [-.2,.2].forEach(x=>{ const ear = new T.Mesh(new T.SphereGeometry(.045,10,8),skin); ear.position.set(x,0,0); head.add(ear); });
+  [-.07,.07].forEach(x=>{ const e = new T.Mesh(new T.SphereGeometry(.024,10,8),M("#2b2340",.3)); e.position.set(x,.03,.18); head.add(e); });
+  const smile = new T.Mesh(new T.TorusGeometry(.06,.012,8,16,Math.PI),M("#7a3a2a",.6)); smile.position.set(0,-.05,.18); smile.rotation.z = Math.PI; head.add(smile);
+  // short brown hair: a cap of hair over the top and back, with a little swoop at the front
+  const hr = new T.Mesh(new T.SphereGeometry(.212,24,14,0,Math.PI*2,0,Math.PI*.5),hair); hr.position.set(0,.02,-.01); hr.rotation.x = -.25; hr.castShadow = true; head.add(hr);
+  const swoop = new T.Mesh(new T.SphereGeometry(.09,14,10),hair); swoop.scale.set(1.5,.55,1); swoop.position.set(.05,.17,.12); swoop.rotation.z = -.3; head.add(swoop);
+  // arms: one rubbing the belly, one resting on a knee (each an upper arm + forearm + hand)
+  function arm(){ const a = {up: cap(.065,.22,shirt,guy), fo: cap(.055,.2,skin,guy), hand: new T.Mesh(new T.SphereGeometry(.075,14,10),skin)};
+    a.hand.castShadow = true; guy.add(a.hand); return a; }
+  guy.userData.arms = [arm(), arm()];
+})();
+// point a limb segment from a to b
+function seg(o, a, b){ o.position.copy(a).add(b).multiplyScalar(.5); o.quaternion.setFromUnitVectors(new T.Vector3(0,1,0), b.clone().sub(a).normalize());
+  const len = a.distanceTo(b); o.scale.set(1, len/.42, 1); }
+function poseArm(arm, shoulder, hand){
+  // the arm's parts live inside the guy, so work in his own coordinates
+  guy.updateMatrixWorld(true);
+  shoulder = guy.worldToLocal(shoulder.clone()); hand = guy.worldToLocal(hand.clone());
+  // elbow: halfway, pushed out and down a little so the arm bends naturally
+  const elbow = shoulder.clone().lerp(hand, .5).add(new T.Vector3(0,-.08,0));
+  seg(arm.up, shoulder, elbow); seg(arm.fo, elbow, hand); arm.hand.position.copy(hand);
+}
+
+// ── overlays ──────────────────────────────────────────────────────
+const logo = "http://localhost:8765/ART/logo-3d.png?v=dog2", badge = "http://localhost:8765/ART/badge.png?v=dog2";
+const photo = "http://localhost:8765/photos/happy-after-fetch.jpg";
+const brand = '<div class="brand" style="left:4%;bottom:3.2%;font-size:.95em"><img src="'+logo+'">Dillon\'s Pet Care</div>';
+function cap(text, a, size, top, color){
+  const pop = .7 + .3*Math.min(1, a*1.4) + Math.sin(Math.min(1,a)*Math.PI)*.08;
+  return '<div class="tag" style="top:'+(top||9)+'%;opacity:'+Math.min(1,a*3).toFixed(3)+';transform:translateX(-50%) scale('+pop.toFixed(3)+')">'+
+    '<span class="cap" style="font-size:'+(size||2.9)+'em;color:'+(color||'#fff')+'">'+text+'</span></div>';
+}
+function check(text, a, top){
+  return '<div class="tag" style="top:'+(top||9)+'%;opacity:'+Math.min(1,a*3).toFixed(3)+';transform:translateX(-50%) scale('+(.6+.4*Math.min(1,a*2.5)+Math.sin(Math.min(1,a*2)*Math.PI)*.12).toFixed(3)+') rotate(-3deg)">'+
+    '<span class="clock" style="font-size:2.6em;background:#ff6b4a;color:#fff;padding:.1em .6em">'+text+' ✔</span></div>';
+}
+const stamp = (text, a, top) => '<div class="tag" style="top:'+(top||6.5)+'%;opacity:'+Math.min(1,a*3).toFixed(3)+';transform:translateX(-50%) scale('+(1.25-.25*clamp(a*2.5)).toFixed(3)+')">'+
+  '<span class="stamp">'+text+'</span></div>';
+const SC = [ {name:"forest", d:2.6}, {name:"name", d:2.6}, {name:"burrow", d:2.6}, {name:"bark", d:2.3}, {name:"hearth", d:2.4}, {name:"today", d:2.9}, {name:"end", d:4.0} ];
+const TOTAL = SC.reduce((a,s)=>a+s.d,0);
+const ease = t => t<.5 ? 4*t*t*t : 1-Math.pow(-2*t+2,3)/2;
+const clamp = (x,a=0,b=1) => Math.max(a,Math.min(b,x));
+const lerp = (a,b,t) => a+(b-a)*t;
+const portrait = H > W;
+const SET = {forest:"forest", name:"forest", burrow:"forest", bark:"forest", hearth:"hearth", today:"night", end:"none"};
+let shown = "";
+function show(name){ if(shown===name) return; shown=name; Object.keys(sets).forEach(k=>sets[k].visible=(k===name)); D.dog.visible = name!=="none"; guy.visible = false; }
+function setDog(x,z,face){ D.dog.position.set(x,0,z); D.dog.rotation.set(0,face,0); }
+// the "old storybook" look: sepia, a vignette and a few film scratches that change every frame
+const old = v => { renderer.domElement.style.filter = v>0 ? 'sepia('+(.6*v)+') saturate('+(1+.15*v)+') contrast('+(1+.04*v)+')' : 'none'; };
+function aged(t, v){
+  if(v<=0) return "";
+  const f = Math.floor(t*30); let s = '<div style="position:absolute;inset:0;opacity:'+v.toFixed(3)+';background:radial-gradient(ellipse at center, rgba(0,0,0,0) 55%, rgba(60,35,10,.45) 100%)"></div>';
+  for(let k=0;k<2;k++){ const r = Math.abs(Math.sin(f*12.9898+k*78.233)*43758.5453)%1; if(r<.55) s += '<div style="position:absolute;top:0;bottom:0;left:'+(r*180%100).toFixed(1)+'%;width:'+(1.5*U).toFixed(1)+'px;background:rgba(70,45,20,'+(.25*v).toFixed(2)+')"></div>'; }
+  return s;
+}
+
+function renderAt(t){
+  let acc=0, s=SC[0], lt=0;
+  for(let k=0;k<SC.length;k++){ if(t < acc+SC[k].d || k===SC.length-1){ s=SC[k]; lt=t-acc; break; } acc+=SC[k].d; }
+  const u = clamp(lt/s.d), a = clamp(lt/.35);
+  show(SET[s.name]);
+  scene.background = col("#cfe3c8"); hemi.intensity = .75; sun.intensity = .8; lamp.intensity = 0; sun.position.set(-6,10,8);
+  D.dog.rotation.set(0,0,0); D.pup.rotation.set(0,0,0);
+  let html = "", oldness = 0;
+  const fo = sets.forest.userData, bg = fo.badger;
+  bg.visible = false;
+
+  if(s.name==="forest"){
+    oldness = 1;
+    const x = lerp(-4.2,-1.4,u);
+    setDog(x,.2,Math.PI/2);
+    dogPose(lt,{walk:1, wag:12, tongue:true});
+    camera.position.set(x+1.6,1.0,portrait?4.6:3.4); camera.fov=42; camera.updateProjectionMatrix(); camera.lookAt(x+.3,.7,-1.2);
+    html = stamp("GERMANY · 1600s", a) + cap("a tiny dog<br>with a BIG job", clamp((lt-.5)/.35), 2.6, portrait?17:19);
+  }
+  else if(s.name==="name"){
+    oldness = 1;
+    // stops on the path and looks at us, proud
+    setDog(-1.2,.2,Math.PI/2 - ease(clamp(lt/.5))*.9);
+    dogPose(lt,{wag:10, headY: ease(clamp((lt-.2)/.4))*.5, tongue:true});
+    camera.position.set(-.5,.8,portrait?3.2:2.4); camera.fov=40; camera.updateProjectionMatrix(); camera.lookAt(-1.05,.6,.2);
+    const c1 = clamp((lt-.15)/.3), c2 = clamp((lt-.8)/.3), c3 = clamp((lt-1.45)/.3);
+    const chip = (de, en, v) => '<div style="opacity:'+v.toFixed(3)+';transform:scale('+(.7+.3*v).toFixed(3)+');display:inline-block;margin:.15em;background:#fff7ea;border:.12em solid #2b2340;border-radius:.6em;padding:.15em .6em;box-shadow:.1em .1em 0 #2b2340;font-family:Fredoka,sans-serif;font-weight:700">'+
+      '<span style="color:#8a3b2a">'+de+'</span> <span style="color:#5b5270;font-size:.75em">= '+en+'</span></div>';
+    html = '<div class="tag" style="top:'+(portrait?6:4.5)+'%"><div style="white-space:nowrap;font-size:'+(portrait?1.75:1.5)+'em">'+chip("Dachs","badger",c1)+chip("Hund","dog",c2)+'</div></div>'+
+      cap("Dachshund =<br>“badger dog”", c3, portrait?2.8:2.3, portrait?16:20);
+  }
+  else if(s.name==="burrow"){
+    oldness = 1;
+    // trots up to the burrow and dives right in, tail and all… nearly
+    const go = clamp(lt/1.9);
+    const x = lerp(-.4,1.55,ease(go));
+    setDog(x,0,Math.PI/2);
+    dogPose(lt,{walk: go<1 ? 1 : 0, wag: go<1 ? 12 : 26, headX: go>.6 ? .35 : 0});
+    camera.position.set(portrait?-.9:-.6,portrait?1.3:1.2,portrait?3.4:2.7); camera.fov=42; camera.updateProjectionMatrix(); camera.lookAt(1.2,.35,0);
+    html = cap("long &amp; low…<br>built to fit<br>down burrows", a, portrait?2.6:2.3);
+  }
+  else if(s.name==="bark"){
+    oldness = 1;
+    // backs out and barks; the badger peeks out, unimpressed
+    const back = ease(clamp(lt/.35));
+    setDog(lerp(1.55,.35,back),0,Math.PI/2);
+    const barkT = [.45,.85,1.25,1.7].map(b=>clamp(1-Math.abs(lt-b)/.12));
+    const bk = Math.max(...barkT);
+    dogPose(lt,{wag:20, headX: -bk*.35, hop: bk*.06});
+    D.tongue.visible = bk>.2;
+    bg.visible = true;
+    const peek = ease(clamp((lt-.55)/.4)) - ease(clamp((lt-1.85)/.3));
+    bg.position.set(lerp(2.3,1.6,peek),.18,0); bg.rotation.y = -Math.PI/2; bg.userData.head.rotation.set(0,Math.sin(lt*3)*.15,0);
+    camera.position.set(.2,1.0,portrait?3.7:2.9); camera.fov=42; camera.updateProjectionMatrix(); camera.lookAt(1.15,.38,0);
+    html = cap("that LOUD bark?<br>so hunters could<br>find them 🔊", a, portrait?2.4:2.1);
+    [.45,.85,1.25,1.7].forEach((b,k)=>{ const v = clamp(1-Math.abs(lt-b-.08)/.2); if(v>0) html += '<div class="zz" style="left:'+(portrait?[24,38,18,32][k]:[26,38,20,34][k])+'%;top:'+(portrait?[36,31,34,29][k]:[40,33,37,31][k])+'%;font-size:'+((portrait?2.2:1.7)*(.8+.4*v)).toFixed(2)+'em;opacity:'+v.toFixed(2)+';transform:rotate('+(k%2?8:-8)+'deg)">WOOF!</div>'; });
+  }
+  else if(s.name==="hearth"){
+    oldness = .85;
+    hemi.intensity = .55; sun.intensity = .35; scene.background = col("#f3dfc0");
+    lamp.position.set(0,.6,-1.6); lamp.intensity = 2.2 + Math.sin(lt*17)*.3 + Math.sin(lt*29)*.2;
+    sets.hearth.userData.fire.forEach((f,k)=>{ f.scale.set(1+Math.sin(lt*13+k)*.12, 1+Math.sin(lt*17+k*2)*.22, 1); });
+    setDog(.2,-.7,-.4);
+    dogPose(lt,{lie:true, wag:3, headX:.45});
+    D.dog.position.y = .17; D.ears.forEach(e=>e.rotation.x = .35);
+    camera.position.set(lerp(1.4,1.1,u),1.15,portrait?lerp(3.0,2.6,u):lerp(2.3,2.0,u)); camera.fov=44; camera.updateProjectionMatrix(); camera.lookAt(.15,.5,-1.1);
+    html = cap("then they swapped<br>badgers… for blankets", a, portrait?2.4:2.1);
+    const z = (lt*.7)%1; html += '<div class="zz" style="left:'+(portrait?60:58)+'%;top:'+(52-z*14)+'%;font-size:'+(portrait?2:1.5)+'em;opacity:'+(Math.sin(z*Math.PI)).toFixed(2)+'">z</div>';
+  }
+  else if(s.name==="today"){
+    // colour floods back: today, in Smithfield
+    oldness = 1 - ease(clamp(lt/.45));
+    hemi.intensity = .75; sun.intensity = .55; scene.background = col("#f3dfc0");
+    setDog(-.9,.75,1.35);
+    dogPose(lt,{wag:20, tongue:true, headX:-.3});
+    D.legs.forEach((h,k)=>h.rotation.x = Math.sin(lt*18 + k*1.7)*.6);
+    D.dog.rotation.z = Math.PI*.92 + Math.sin(lt*10)*.08; D.dog.position.y = .62;
+    camera.position.set(-.55,portrait?1.15:1.3,portrait?4.3:3.6); camera.fov=44; camera.updateProjectionMatrix(); camera.lookAt(-.8,portrait?.62:.95,.45);
+    guy.visible = true;
+    guy.position.set(-.95, 0, -.02); guy.rotation.y = .05; guy.scale.setScalar(.92);
+    const rub = Math.sin(lt*9);
+    guy.userData.torso.rotation.x = .38 + rub*.03;
+    guy.userData.head.rotation.set(.25, 0, Math.sin(lt*3)*.08);
+    guy.updateMatrixWorld(true);
+    const fa = D.dog.rotation.y, axis = new T.Vector3(Math.sin(fa), 0, Math.cos(fa));
+    const belly = new T.Vector3(D.dog.position.x, .5, D.dog.position.z).addScaledVector(axis, rub*.18);
+    poseArm(guy.userData.arms[0], guy.userData.torso.localToWorld(new T.Vector3(.27,.5,.05)), belly);
+    poseArm(guy.userData.arms[1], guy.userData.torso.localToWorld(new T.Vector3(-.27,.5,.05)), guy.localToWorld(new T.Vector3(-.16,.5,.32)));
+    html = stamp("SMITHFIELD, NC · TODAY", clamp((lt-.2)/.35), portrait?4:3);
+    html += cap("400 years later,<br>the job is…", clamp((lt-.35)/.35), portrait?2.3:1.9, portrait?11.5:13.5);
+    if(lt>1.35) html = stamp("SMITHFIELD, NC · TODAY", 1, portrait?4:3) + check("BELLY RUBS", clamp((lt-1.35)/.35), portrait?9.5:14);
+    html += '<div style="position:absolute;inset:0;background:#fffbe8;opacity:'+(clamp(1-lt/.4)*.7).toFixed(3)+'"></div>';
+  }
+  else {
+    const e = ease(clamp(lt/.6)), Pp = portrait;
+    html = '<div class="end" style="opacity:'+e+'">'+
+      '<div class="hand" style="font-size:'+(Pp?2.0:1.5)+'em">400 years of being a very good dog…</div>'+
+      '<h1 style="font-size:'+(Pp?3.3:2.3)+'em">They\'ve earned<br>a great sitter.</h1>'+
+      '<img src="'+badge+'" style="width:'+(Pp?42:22)+'%;margin:.3em 0;transform:scale('+(.8+.2*e)+') rotate('+((1-e)*-10)+'deg)">'+
+      '<div class="sv" style="font-size:'+(Pp?1.05:.8)+'em"><span>House sitting</span><span>Drop-in visits</span><span>Dog walking</span></div>'+
+      '<div class="cta" style="font-size:'+(Pp?1.6:1.1)+'em;margin-top:.5em">Book a free meet &amp; greet</div>'+
+      '<div style="font-family:Fredoka,sans-serif;font-weight:700;font-size:'+(Pp?1.45:1.0)+'em;margin-top:.35em">(814) 500-8393 · dillonspetcare.com</div>'+
+      '<div style="font-weight:800;font-size:'+(Pp?1.05:.8)+'em;color:#5b5270">Smithfield &amp; Johnston County, NC</div></div>';
+    camera.position.set(0,1,6); camera.lookAt(0,1,0);
+  }
+  old(oldness);
+  html = aged(t, oldness) + html;
+  if(s.name!=="end") html += brand;
+  if(["name","burrow","bark","hearth"].includes(s.name)) html += '<div style="position:absolute;inset:0;background:#2b1a0c;opacity:'+(clamp(1-lt/.18)*.5).toFixed(3)+'"></div>';
+  ov.innerHTML = html;
+  renderer.render(scene, camera);
+  return true;
+}
+window.TOTAL = TOTAL; window.renderAt = renderAt;
+window.ready = Promise.all([document.fonts.load("700 60px Fredoka"), document.fonts.load("700 60px Caveat"), document.fonts.load("800 40px Nunito"),
+  ...[logo,badge].map(src=>new Promise(r=>{ const i=new Image(); i.onload=i.onerror=r; i.src=src; }))]);
+</script>
+</body></html>
