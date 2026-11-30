@@ -239,6 +239,51 @@ function mk(name){ const g = new T.Group(); g.visible = false; scene.add(g); set
   g.userData.drops = []; for(let k=0;k<10;k++){ const d = cyl(cloud,.012,.012,.1,MAT.sky,0,0,0,6); d.castShadow=false; g.userData.drops.push(d); }
 })();
 
+// a friendly cartoon sitter in a green Dillon's Pet Care shirt and cap, for the belly rubs
+const guy = new T.Group(); guy.visible = false; scene.add(guy);
+(function(){
+  const skin = M("#e9b48e",.7), shirt = M("#2f5d3a",.85), jeans = M("#3d5a8a",.9), shoe = M("#2b2340",.7), hair = M("#4a3123",.9), white = M("#fffaf0",.8);
+  const cap = (r,h,m,parent) => { const g = new T.Group(); const c = new T.Mesh(new T.CylinderGeometry(r,r,h,18),m); c.castShadow=true; g.add(c);
+    [-1,1].forEach(s=>{ const e = new T.Mesh(new T.SphereGeometry(r,18,12),m); e.position.y = s*h/2; e.castShadow=true; g.add(e); }); parent.add(g); return g; };
+  // kneeling legs: thighs forward, shins flat on the floor behind
+  [-.16,.16].forEach(x=>{ const th = cap(.1,.32,jeans,guy); th.position.set(x,.34,.12); th.rotation.x = 1.25;
+    const sh = cap(.09,.36,jeans,guy); sh.position.set(x,.1,-.12); sh.rotation.x = Math.PI/2;
+    const ft = new T.Mesh(new T.BoxGeometry(.14,.1,.22),shoe); ft.position.set(x,.06,-.38); ft.castShadow=true; guy.add(ft); });
+  // body, leaning in toward the pup
+  guy.userData.torso = new T.Group(); guy.userData.torso.position.set(0,.5,.08); guy.add(guy.userData.torso);
+  const T0 = guy.userData.torso;
+  const body = cap(.24,.34,shirt,T0); body.position.y = .3; body.scale.set(1,1,.8);
+  // a little paw-print logo on the shirt
+  const lc = document.createElement("canvas"); lc.width = lc.height = 128; const lx = lc.getContext("2d");
+  lx.fillStyle = "#fffaf0"; [[64,82,24],[38,50,11],[56,36,11],[74,36,11],[92,50,11]].forEach(([x,y,r])=>{ lx.beginPath(); lx.arc(x,y,r,0,Math.PI*2); lx.fill(); });
+  const lt = new T.CanvasTexture(lc); lt.encoding = T.sRGBEncoding;
+  const logoM = new T.Mesh(new T.PlaneGeometry(.16,.16), new T.MeshBasicMaterial({map:lt, transparent:true})); logoM.position.set(-.09,.4,.2); T0.add(logoM);
+  // head, face and cap
+  const head = new T.Group(); head.position.set(0,.82,.02); T0.add(head); guy.userData.head = head;
+  const hd = new T.Mesh(new T.SphereGeometry(.2,24,18),skin); hd.castShadow = true; head.add(hd);
+  [-.2,.2].forEach(x=>{ const ear = new T.Mesh(new T.SphereGeometry(.045,10,8),skin); ear.position.set(x,0,0); head.add(ear); });
+  [-.07,.07].forEach(x=>{ const e = new T.Mesh(new T.SphereGeometry(.024,10,8),M("#2b2340",.3)); e.position.set(x,.03,.18); head.add(e); });
+  const smile = new T.Mesh(new T.TorusGeometry(.06,.012,8,16,Math.PI),M("#7a3a2a",.6)); smile.position.set(0,-.05,.18); smile.rotation.z = Math.PI; head.add(smile);
+  const capTop = new T.Mesh(new T.SphereGeometry(.21,24,12,0,Math.PI*2,0,Math.PI/2),shirt); capTop.position.y = .04; head.add(capTop);
+  const brim = new T.Mesh(new T.CylinderGeometry(.13,.13,.025,20),shirt); brim.scale.set(1,1,1.2); brim.position.set(0,.05,.17); head.add(brim);
+  const hr = new T.Mesh(new T.SphereGeometry(.2,16,10,0,Math.PI*2,Math.PI/2,.5),hair); hr.position.y = .01; hr.rotation.x = .4; head.add(hr);
+  // arms: one rubbing the belly, one resting on a knee (each an upper arm + forearm + hand)
+  function arm(){ const a = {up: cap(.065,.22,shirt,guy), fo: cap(.055,.2,skin,guy), hand: new T.Mesh(new T.SphereGeometry(.075,14,10),skin)};
+    a.hand.castShadow = true; guy.add(a.hand); return a; }
+  guy.userData.arms = [arm(), arm()];
+})();
+// point a limb segment from a to b
+function seg(o, a, b){ o.position.copy(a).add(b).multiplyScalar(.5); o.quaternion.setFromUnitVectors(new T.Vector3(0,1,0), b.clone().sub(a).normalize());
+  const len = a.distanceTo(b); o.scale.set(1, len/.42, 1); }
+function poseArm(arm, shoulder, hand){
+  // the arm's parts live inside the guy, so work in his own coordinates
+  guy.updateMatrixWorld(true);
+  shoulder = guy.worldToLocal(shoulder.clone()); hand = guy.worldToLocal(hand.clone());
+  // elbow: halfway, pushed out and down a little so the arm bends naturally
+  const elbow = shoulder.clone().lerp(hand, .5).add(new T.Vector3(0,-.08,0));
+  seg(arm.up, shoulder, elbow); seg(arm.fo, elbow, hand); arm.hand.position.copy(hand);
+}
+
 // ── overlays ──────────────────────────────────────────────────────
 const logo = "http://localhost:8765/ART/logo-3d.png?v=dog2", badge = "http://localhost:8765/ART/badge.png?v=dog2";
 const photo = "http://localhost:8765/photos/happy-after-fetch.jpg";
@@ -263,7 +308,7 @@ const lerp = (a,b,t) => a+(b-a)*t;
 const portrait = H > W;
 const SET = {hook:"hall", stare:"hall", clock:"hall", cloud:"hall", unless:"hall", zoom:"yard", fetch:"yard", walk:"walk", belly:"night", photo:"yard", end:"none"};
 let shown = "";
-function show(name){ if(shown===name) return; shown=name; Object.keys(sets).forEach(k=>sets[k].visible=(k===name)); D.dog.visible = name!=="none"; }
+function show(name){ if(shown===name) return; shown=name; Object.keys(sets).forEach(k=>sets[k].visible=(k===name)); D.dog.visible = name!=="none"; guy.visible = false; }
 function setDog(x,z,face){ D.dog.position.set(x,0,z); D.dog.rotation.set(0,face,0); }
 const sad = v => { renderer.domElement.style.filter = v>0 ? 'grayscale('+(.75*v)+') brightness('+(1-.18*v)+') contrast('+(1-.1*v)+')' : 'none'; };
 
@@ -364,7 +409,20 @@ function renderAt(t){
     dogPose(lt,{wag:20, tongue:true, headX:-.3});
     D.legs.forEach((h,k)=>h.rotation.x = Math.sin(lt*18 + k*1.7)*.6);
     D.dog.rotation.z = Math.PI*.92 + Math.sin(lt*10)*.08;
-    camera.position.set(-.7,1.9,portrait?4.2:3.1); camera.fov=44; camera.updateProjectionMatrix(); camera.lookAt(-.75,.3,.75);
+    camera.position.set(-.55,portrait?1.15:1.3,portrait?4.3:3.6); camera.fov=44; camera.updateProjectionMatrix(); camera.lookAt(-.8,portrait?.62:.95,.45);
+    // the sitter kneels behind the pup and rubs its belly
+    guy.visible = true;
+    guy.position.set(-.95, 0, -.02); guy.rotation.y = .05; guy.scale.setScalar(.92);
+    const rub = Math.sin(lt*9);
+    guy.userData.torso.rotation.x = .38 + rub*.03;
+    guy.userData.head.rotation.set(.25, 0, Math.sin(lt*3)*.08);
+    guy.updateMatrixWorld(true);
+    // the belly is up (the pup is on its back): along the body from its middle, a little above the floor
+    const fa = D.dog.rotation.y, axis = new T.Vector3(Math.sin(fa), 0, Math.cos(fa));
+    const belly = new T.Vector3(D.dog.position.x, .5, D.dog.position.z).addScaledVector(axis, rub*.18);
+    const sR = guy.userData.torso.localToWorld(new T.Vector3(.27,.5,.05)), sL = guy.userData.torso.localToWorld(new T.Vector3(-.27,.5,.05));
+    poseArm(guy.userData.arms[0], sR, belly);
+    poseArm(guy.userData.arms[1], sL, guy.localToWorld(new T.Vector3(-.16,.5,.32)));      // resting on his knee
     html = check("BELLY RUBS", a);
   }
   else if(s.name==="photo"){
