@@ -1,0 +1,408 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@700;800&family=Caveat:wght@700&display=swap">
+<style>
+html,body{margin:0;background:#fff7ea;overflow:hidden}
+#stage{position:relative;overflow:hidden}
+canvas{display:block}
+.ov{position:absolute;inset:0;pointer-events:none;font-family:'Nunito',sans-serif;color:#2b2340}
+.tag{position:absolute;left:50%;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:.25em;text-align:center;width:90%}
+.clock{display:inline-block;background:#ffc845;border:.12em solid #2b2340;border-radius:999px;padding:.12em .7em;
+  font-family:'Fredoka',sans-serif;font-weight:700;box-shadow:.1em .1em 0 #2b2340}
+.cap{font-family:'Fredoka',sans-serif;font-weight:700;color:#fff;-webkit-text-stroke:.06em #2b2340;paint-order:stroke fill;
+  text-shadow:.07em .07em 0 #2b2340;line-height:1.02}
+.brand{position:absolute;display:flex;align-items:center;gap:.35em;font-family:'Fredoka',sans-serif;font-weight:700;
+  background:rgba(255,247,234,.94);border:.1em solid #2b2340;border-radius:999px;padding:.18em .7em .18em .25em}
+.brand img{height:1.6em}
+.end{position:absolute;inset:0;background:#fff7ea;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:.5em}
+.end h1{font-family:'Fredoka',sans-serif;font-weight:700;margin:0;line-height:1}
+.end .sv{display:flex;flex-wrap:wrap;justify-content:center;gap:.35em;max-width:92%}
+.end .sv span{background:#fff;border:.1em solid #2b2340;border-radius:999px;padding:.2em .7em;font-weight:800;box-shadow:.08em .08em 0 #2b2340}
+.end .cta{background:#ff6b4a;color:#fff;border:.12em solid #2b2340;border-radius:999px;padding:.3em 1em;font-family:'Fredoka',sans-serif;font-weight:700;box-shadow:.12em .12em 0 #2b2340}
+.end .hand{font-family:'Caveat',cursive;color:#ff6b4a}
+.zz{position:absolute;font-family:'Fredoka',sans-serif;font-weight:700;color:#fff;-webkit-text-stroke:.05em #2b2340;paint-order:stroke fill}
+</style>
+</head><body>
+<div id="stage"><div class="ov" id="ov"></div></div>
+<script src="http://localhost:8765/js/three.min.js?v=r128"></script>
+<script src="http://localhost:8765/js/services3d.js?v=film"></script>
+<script>
+"use strict";
+const T = THREE, P = new URLSearchParams(location.search);
+const W = +P.get("w")||1080, H = +P.get("h")||1920, U = Math.min(W,H)/1080;   // U scales overlays
+const stage = document.getElementById("stage"); stage.style.width=W+"px"; stage.style.height=H+"px";
+const ov = document.getElementById("ov"); ov.style.fontSize = (40*U)+"px";
+const col = h => new T.Color(h).convertSRGBToLinear();
+const renderer = new T.WebGLRenderer({antialias:true, preserveDrawingBuffer:true});
+renderer.setPixelRatio(1); renderer.setSize(W,H); renderer.outputEncoding = T.sRGBEncoding;
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = T.PCFSoftShadowMap;
+stage.insertBefore(renderer.domElement, ov);
+const scene = new T.Scene();
+const camera = new T.PerspectiveCamera(40, W/H, .05, 200);
+const hemi = new T.HemisphereLight(0xffffff, 0xcfc3a6, .7); scene.add(hemi);
+const sun = new T.DirectionalLight(0xfff1d6, .8); sun.position.set(-6,10,8); sun.castShadow = true;
+sun.shadow.mapSize.set(2048,2048); Object.assign(sun.shadow.camera,{left:-12,right:12,top:12,bottom:-12,far:60});
+sun.shadow.radius = 4; sun.shadow.bias=-.0006; scene.add(sun); scene.add(sun.target);
+const lamp = new T.PointLight(0xffc27a, 0, 9, 2); scene.add(lamp);
+
+const M = (c,r=.85,o={}) => new T.MeshStandardMaterial(Object.assign({color:col(c), roughness:r}, o));
+const MAT = {grass:M("#b9dca5",1), grass2:M("#a5d08f",1), wall:M("#efe1c2",.9), plank:M("#dccaa3",.95), roof:M("#ff6b4a",.75),
+  trim:M("#fffdf7",.8), door:M("#ffc845",.7), dark:M("#2b2340",.6), floor:M("#c48a52",.85), boards:M("#a8703f",.9),
+  cream:M("#fffaf0"), coral:M("#ff6b4a",.7), sky:M("#8fd3f4",.4), leaf:M("#5e9b5a",.9), leaf2:M("#77b76d",.9), trunk:M("#8a5a2b",.9),
+  path:M("#e7dccb",.95), road:M("#57536a",.95), line:M("#fffaf0",.9), gold:M("#ffc845",.6), ball:M("#c8e04a",.8), mint:M("#b8e986",.9),
+  green:M("#2f5d3a",.8), glass:M("#dff2fb",.1,{transparent:true,opacity:.35}), wood:M("#9a6534",.8), roomwall:M("#f6ead0",.95)};
+const add = (g,mesh,x=0,y=0,z=0) => { mesh.position.set(x,y,z); mesh.castShadow = mesh.receiveShadow = true; g.add(mesh); return mesh; };
+const box = (g,w,h,d,m,x,y,z) => add(g,new T.Mesh(new T.BoxGeometry(w,h,d),m),x,y,z);
+const cyl = (g,rt,rb,h,m,x,y,z,seg=24) => add(g,new T.Mesh(new T.CylinderGeometry(rt,rb,h,seg),m),x,y,z);
+const sph = (g,r,m,x,y,z) => add(g,new T.Mesh(new T.SphereGeometry(r,24,18),m),x,y,z);
+function arch(w,h){ const s=new T.Shape(), r=w/2; s.moveTo(-r,0); s.lineTo(r,0); s.lineTo(r,h-r); s.absarc(0,h-r,r,0,Math.PI,false); s.lineTo(-r,0); return s; }
+function tree(g,x,z,s=1){ cyl(g,.12*s,.16*s,1.2*s,MAT.trunk,x,.6*s,z); sph(g,.7*s,MAT.leaf,x,1.55*s,z); sph(g,.5*s,MAT.leaf2,x+.35*s,1.3*s,z+.2*s); }
+
+// ── the star ──────────────────────────────────────────────────────
+const D = Services3D.buildDog({dogStyle:"blacktan", ink:"#2f5d3a"});
+D.dog.traverse(o=>{ if(o.isMesh) o.castShadow = true; });
+scene.add(D.dog);
+function dogPose(t, o){
+  // o: {walk:0..1, wag:speed, hop:height, headY, headX, tongue, lie}
+  o = o||{};
+  const w = o.walk||0, stride = Math.sin(t*15);
+  D.legs.forEach((h,k)=>{ h.rotation.x = w*(k===0||k===3 ? stride : -stride)*.6 + (o.lie ? (k<2?-1.35:1.35) : 0); });
+  D.pup.position.y = (o.hop||0) + w*Math.abs(Math.sin(t*15))*.04 + (o.lie ? -.2 : 0);
+  D.pup.rotation.set(0,0,0); D.pup.scale.set(1.12,1.12,1.12);
+  D.tail.rotation.z = Math.sin(t*(o.wag||12))*(o.lie ? .15 : .5); D.tail.rotation.x = -.15;
+  D.head.rotation.set(o.headX||0, o.headY||0, o.headZ||0);
+  D.ears.forEach((e,k)=>{ e.rotation.x = -(o.hop||0)*1.6 + w*Math.sin(t*15+k)*.15; });
+  D.tongue.visible = !!o.tongue;
+}
+
+// ── sets (each a group, shown one at a time) ──────────────────────
+const sets = {};
+function mk(name){ const g = new T.Group(); g.visible = false; scene.add(g); sets[name] = g; return g; }
+
+// 1. morning: the dog house on the lawn
+(function(){
+  const g = mk("morning");
+  const lawn = add(g,new T.Mesh(new T.CircleGeometry(30,64),MAT.grass)); lawn.rotation.x = -Math.PI/2;
+  const Wd=2.4, Dd=2.2, h=1.6, pk=1;
+  const shp = new T.Shape(); shp.moveTo(-Wd/2,0); shp.lineTo(Wd/2,0); shp.lineTo(Wd/2,h); shp.lineTo(0,h+pk); shp.lineTo(-Wd/2,h); shp.lineTo(-Wd/2,0);
+  const house = new T.Group(); house.position.set(-1.2,0,-1.2); g.add(house);
+  const walls = add(house,new T.Mesh(new T.ExtrudeGeometry(shp,{depth:Dd,bevelEnabled:false}),MAT.wall)); walls.position.z = -Dd/2;
+  for(let y=.36;y<h;y+=.3){ [[-Wd/2+.02,-.62],[.62,Wd/2-.02]].forEach(([a,b])=>{ if(y>1.35){ box(house,Wd-.04,.022,.012,MAT.plank,0,y,Dd/2+.006); return; } box(house,b-a,.022,.012,MAT.plank,(a+b)/2,y,Dd/2+.006); }); }
+  const ang = Math.atan2(pk,Wd/2), sl = Math.hypot(Wd/2,pk)+.34;
+  [-1,1].forEach(s=>{ const r = box(house,sl,.15,Dd+.5,MAT.roof,s*(Wd/4+.02),h+pk/2+.06,0); r.rotation.z = -s*ang; });
+  const fr = add(house,new T.Mesh(new T.ShapeGeometry(arch(1.12,1.32),24),MAT.trim),0,.1,Dd/2+.003);
+  add(house,new T.Mesh(new T.ShapeGeometry(arch(.96,1.24),24),new T.MeshBasicMaterial({color:col("#24301f")})),0,.12,Dd/2+.006);
+  const hinge = new T.Group(); hinge.position.set(-.48,.12,Dd/2+.03); hinge.rotation.y = -1.4; house.add(hinge);
+  const dg = new T.ExtrudeGeometry(arch(.96,1.24),{depth:.05,bevelEnabled:false,curveSegments:20}); dg.translate(.48,0,-.025);
+  add(hinge,new T.Mesh(dg,MAT.door));
+  // sun + clouds
+  g.userData.sunDisc = new T.Mesh(new T.CircleGeometry(1.4,48), new T.MeshBasicMaterial({color:col("#ffd76a")}));
+  g.userData.sunDisc.position.set(5,1,-18); g.add(g.userData.sunDisc);
+  [[-6,6,-16],[3,7.5,-17],[8,5.5,-15]].forEach(([x,y,z])=>{ const c=new T.Group(); c.position.set(x,y,z); g.add(c);
+    [[0,0,1],[.9,.2,.8],[-.9,.1,.75],[.3,.5,.7]].forEach(([a,b,r])=>{ const m=new T.Mesh(new T.SphereGeometry(r,18,14),new T.MeshBasicMaterial({color:0xffffff})); m.position.set(a,b,0); c.add(m); }); });
+  tree(g,3.6,-3,1.2); tree(g,-4.6,-4,1.4); tree(g,5.5,-6,1.6);
+  const bowl = cyl(g,.32,.24,.16,MAT.coral,1.6,.08,.6);
+})();
+// 2. kitchen
+(function(){
+  const g = mk("kitchen");
+  box(g,8,.1,6,MAT.floor,0,-.05,0);
+  for(let z=-2.8;z<3;z+=.34) box(g,8,.004,.02,MAT.boards,0,.002,z);
+  const back = add(g,new T.Mesh(new T.PlaneGeometry(8,3),MAT.roomwall),0,1.5,-2.5);
+  add(g,new T.Mesh(new T.PlaneGeometry(8,.85),MAT.green),0,.425,-2.49);
+  box(g,3.2,.9,.62,MAT.cream,-1,.45,-2.15); box(g,3.3,.06,.7,MAT.wood,-1,.93,-2.12);
+  [-2.1,-1.4,-.7,.0].forEach(x=>box(g,.6,.62,.02,MAT.green,x+.05,.45,-1.83));
+  const jar = cyl(g,.15,.15,.34,MAT.glass,-.4,1.13,-2.15); jar.castShadow=false;
+  cyl(g,.13,.13,.06,MAT.coral,-.4,1.33,-2.15);
+  const clock = cyl(g,.32,.32,.05,MAT.cream,1.6,1.9,-2.47); clock.rotation.x = Math.PI/2;
+  const rim = add(g,new T.Mesh(new T.TorusGeometry(.32,.035,10,32),MAT.green),1.6,1.9,-2.44);
+  g.userData.hand = box(g,.03,.22,.02,MAT.dark,1.6,1.98,-2.42);
+  const win = new T.Group(); win.position.set(1.9,1.65,-2.48); g.add(win);
+  box(win,1.1,.85,.05,MAT.trim,0,0,0); add(win,new T.Mesh(new T.PlaneGeometry(.95,.7),new T.MeshBasicMaterial({color:col("#bfe6f7")})),0,0,.03);
+  box(g,1.4,.012,.7,MAT.coral,.9,.007,-.6);
+  cyl(g,.24,.18,.12,MAT.green,.55,.06,-.6); const food = cyl(g,.2,.2,.03,MAT.wood,.55,.12,-.6); food.castShadow=false;
+  cyl(g,.24,.18,.12,MAT.dark,1.25,.06,-.6); const wat = cyl(g,.2,.2,.02,MAT.sky,1.25,.12,-.6); wat.castShadow=false;
+  for(let k=0;k<7;k++) sph(g,.035,MAT.wood,.48+Math.cos(k)*0.08,.14,-.6+Math.sin(k*1.7)*.08);
+})();
+// 3. walk: a street with a sidewalk, houses and trees
+(function(){
+  const g = mk("walk");
+  const gr = add(g,new T.Mesh(new T.PlaneGeometry(120,30),MAT.grass)); gr.rotation.x=-Math.PI/2; gr.position.set(20,0,-4);
+  box(g,120,.04,1.6,MAT.path,20,.02,.2);
+  for(let x=-20;x<60;x+=1.6) box(g,.03,.045,1.6,MAT.plank,x,.025,.2);
+  box(g,120,.03,4,MAT.road,20,.015,3.4);
+  for(let x=-20;x<60;x+=3) box(g,1.4,.035,.12,MAT.line,x,.03,3.4);
+  for(let x=-16;x<60;x+=4.5) tree(g,x,-1.3,.9+((x*7)%3)*.1);
+  const hc=["#f6c9a8","#cfe7f5","#f7e3a1","#d8ecc8","#f2c4c4"];
+  for(let k=0,x=-14;x<60;x+=7,k++){ const hg=new T.Group(); hg.position.set(x,0,-5.5); g.add(hg);
+    box(hg,3.4,2.2,2.4,M(hc[k%hc.length]),0,1.1,0);
+    const r1=box(hg,2.2,.2,2.8,MAT.roof,-.8,2.6,0); r1.rotation.z=.6; const r2=box(hg,2.2,.2,2.8,MAT.roof,.8,2.6,0); r2.rotation.z=-.6;
+    box(hg,.6,1.1,.05,MAT.door,0,.55,1.22); box(hg,.6,.5,.05,MAT.sky,-1,1.3,1.22); box(hg,.6,.5,.05,MAT.sky,1,1.3,1.22); }
+  // the leash, from the collar up to the walker's hand (off-screen)
+  const leash = new T.Mesh(new T.CylinderGeometry(.018,.018,1,8), MAT.coral); leash.castShadow = true; g.add(leash);
+  g.userData.leash = leash;
+})();
+// 4. yard play
+(function(){
+  const g = mk("yard");
+  const lawn = add(g,new T.Mesh(new T.CircleGeometry(40,64),MAT.grass)); lawn.rotation.x=-Math.PI/2;
+  for(let x=-14;x<=14;x+=1.1){ box(g,.12,1.1,.08,MAT.trim,x,.55,-7); }
+  box(g,28.5,.1,.08,MAT.trim,0,.9,-7); box(g,28.5,.1,.08,MAT.trim,0,.35,-7);
+  tree(g,-6,-9,1.6); tree(g,4,-10,1.9); tree(g,9,-8.5,1.4); tree(g,-11,-9,1.3);
+  g.userData.ball = sph(g,.16,MAT.ball,0,.16,0);
+  [[-3,-3],[2.5,-4],[5,-1.5]].forEach(([x,z])=>{ for(let k=0;k<5;k++){ const f=sph(g,.06,k?MAT.gold:MAT.trim,x+Math.cos(k*1.26)*.1,.06,z+Math.sin(k*1.26)*.1); f.castShadow=false; } });
+})();
+// 5. car ride
+(function(){
+  const g = mk("car");
+  const gr = add(g,new T.Mesh(new T.PlaneGeometry(200,40),MAT.grass)); gr.rotation.x=-Math.PI/2; gr.position.set(20,0,-6);
+  box(g,200,.03,4.4,MAT.road,20,.015,0);
+  for(let x=-60;x<100;x+=3) box(g,1.4,.035,.12,MAT.line,x,.03,0);
+  for(let x=-30;x<100;x+=5) tree(g,x,-4,1+((x*13)%4)*.12);
+  const car = new T.Group(); g.add(car); g.userData.car = car;
+  box(car,2.4,.55,1.2,MAT.gold,0,.5,0);
+  box(car,1.25,.08,1.15,MAT.gold,-.15,1.27,0);
+  [[-.75,.55],[.42,.55],[-.75,-.55],[.42,-.55]].forEach(([x,z])=>box(car,.08,.55,.08,MAT.gold,x,1.0,z));
+  box(car,.05,.42,1.05,MAT.glass,.44,1.0,0);
+  // each wheel is a group that spins about its axle (the z axis), with a hubcap
+  // and spokes so you can see it roll
+  g.userData.wheels = [[-.8,.6],[.8,.6],[-.8,-.6],[.8,-.6]].map(([x,z])=>{
+    const w = new T.Group(); w.position.set(x,.25,z); car.add(w);
+    const tire = cyl(w,.25,.25,.16,MAT.dark,0,0,0,32); tire.rotation.x = Math.PI/2;
+    const side = z>0 ? 1 : -1;
+    const hub = cyl(w,.13,.13,.02,MAT.cream,0,0,side*.085,24); hub.rotation.x = Math.PI/2;
+    // three spokes out from the middle (not bars across it), so the pattern only
+    // repeats every 120° and the roll reads clearly forward at 30 fps
+    [0,1,2].forEach(k=>{ const a = k*2*Math.PI/3, sp = box(w,.04,.12,.015,MAT.dark,0,0,side*.098);
+      sp.position.x = -Math.sin(a)*.06; sp.position.y = Math.cos(a)*.06; sp.rotation.z = a; });
+    sph(w,.035,MAT.coral,0,0,side*.1);
+    return w; });
+  sph(car,.08,MAT.cream,1.2,.6,.38); sph(car,.08,MAT.cream,1.2,.6,-.38);
+  box(car,2.45,.06,1.22,MAT.dark,0,.25,0);
+  // the "Dillon's" door logo
+  const c = document.createElement("canvas"); c.width=512; c.height=160; const x=c.getContext("2d");
+  x.fillStyle="#fffaf0"; x.beginPath(); x.roundRect ? x.roundRect(6,6,500,148,60) : x.rect(6,6,500,148); x.fill();
+  x.strokeStyle="#2b2340"; x.lineWidth=10; x.stroke(); x.fillStyle="#2b2340"; x.font="700 70px Fredoka, Arial"; x.textAlign="center"; x.fillText("Dillon's", 256, 106);
+  g.userData.logoCanvas = c;
+  const tex = new T.CanvasTexture(c); tex.encoding = T.sRGBEncoding; g.userData.logoTex = tex;
+  const sign = new T.Mesh(new T.PlaneGeometry(1.1,.34), new T.MeshBasicMaterial({map:tex, transparent:true})); sign.position.set(-.1,.52,.605); car.add(sign);
+})();
+// 6. night in
+(function(){
+  const g = mk("night");
+  box(g,8,.1,6,MAT.floor,0,-.05,0);
+  for(let z=-2.8;z<3;z+=.34) box(g,8,.004,.02,MAT.boards,0,.002,z);
+  add(g,new T.Mesh(new T.PlaneGeometry(8,3.2),MAT.roomwall),0,1.6,-2.5);
+  add(g,new T.Mesh(new T.PlaneGeometry(8,.85),MAT.green),0,.425,-2.49);
+  const win = new T.Group(); win.position.set(-1.6,1.75,-2.48); g.add(win);
+  box(win,1.3,1,.05,MAT.trim,0,0,0); add(win,new T.Mesh(new T.PlaneGeometry(1.15,.85),new T.MeshBasicMaterial({color:col("#283a6b")})),0,0,.03);
+  const moon = add(win,new T.Mesh(new T.CircleGeometry(.14,32),new T.MeshBasicMaterial({color:col("#fff3c4")})),.25,.18,.04);
+  [[-.3,.25],[-.1,-.2],[.4,-.15],[-.4,-.05]].forEach(([a,b])=>add(win,new T.Mesh(new T.CircleGeometry(.025,8),new T.MeshBasicMaterial({color:0xffffff})),a,b,.04));
+  box(win,.04,.85,.02,MAT.trim,0,0,.05); box(win,1.15,.04,.02,MAT.trim,0,0,.05);
+  const rug = cyl(g,1.5,1.5,.02,MAT.gold,.2,.011,-.2,48); rug.scale.z = .6;
+  const bed = add(g,new T.Mesh(new T.TorusGeometry(.62,.2,16,40),MAT.green),.2,.18,-.3); bed.rotation.x = -Math.PI/2;
+  cyl(g,.6,.6,.1,MAT.cream,.2,.08,-.3);
+  cyl(g,.035,.035,1.7,MAT.dark,1.8,.85,-1.6); cyl(g,.07,.25,.04,MAT.dark,1.8,.02,-1.6);
+  const shade = cyl(g,.2,.34,.36,MAT.gold,1.8,1.78,-1.6); shade.castShadow=false;
+  cyl(g,.18,.14,.34,MAT.wood,-2.6,.17,-1.9); sph(g,.32,MAT.leaf,-2.6,.55,-1.9); sph(g,.22,MAT.leaf2,-2.48,.8,-1.84);
+  box(g,2.4,.48,.8,MAT.green,-1,.28,-2.0); box(g,2.4,.7,.22,MAT.green,-1,.68,-2.38);
+  box(g,1.0,.13,.66,MAT.cream,-1.55,.58,-1.95); box(g,1.0,.13,.66,MAT.cream,-.45,.58,-1.95);
+})();
+
+// 7. the front hall: a big front door, doormat, coat hooks and a wall clock
+(function(){
+  const g = mk("hall");
+  box(g,8,.1,6,MAT.floor,0,-.05,0);
+  for(let z=-2.8;z<3;z+=.34) box(g,8,.004,.02,MAT.boards,0,.002,z);
+  add(g,new T.Mesh(new T.PlaneGeometry(8,3.4),MAT.roomwall),0,1.7,-2.5);
+  add(g,new T.Mesh(new T.PlaneGeometry(8,.85),MAT.green),0,.425,-2.49);
+  box(g,1.5,2.45,.08,MAT.trim,0,1.22,-2.46);
+  const hinge = new T.Group(); hinge.position.set(-.62,0,-2.4); g.add(hinge); g.userData.hinge = hinge;
+  const door = box(hinge,1.24,2.25,.08,M("#2f5d3a",.7),.62,1.13,0);
+  box(hinge,.5,.5,.02,MAT.sky,.62,1.75,.05); box(hinge,.52,.04,.03,MAT.trim,.62,1.75,.06); box(hinge,.04,.52,.03,MAT.trim,.62,1.75,.06);
+  sph(hinge,.05,MAT.gold,1.08,1.05,.08);
+  g.userData.outside = add(g,new T.Mesh(new T.PlaneGeometry(1.24,2.25),new T.MeshBasicMaterial({color:col("#bfe6f7")})),0,1.13,-2.47);
+  box(g,1.2,.02,.6,M("#c9764f",.95),0,.01,-1.9);
+  const clock = cyl(g,.34,.34,.05,MAT.cream,1.75,1.95,-2.46); clock.rotation.x = Math.PI/2;
+  add(g,new T.Mesh(new T.TorusGeometry(.34,.035,10,32),MAT.coral),1.75,1.95,-2.43);
+  for(let k=0;k<12;k++){ const a=k*Math.PI/6; box(g,.025,.06,.02,MAT.dark,1.75+Math.sin(a)*.27,1.95+Math.cos(a)*.27,-2.42); }
+  g.userData.hh = new T.Group(); g.userData.hh.position.set(1.75,1.95,-2.41); g.add(g.userData.hh); box(g.userData.hh,.035,.18,.02,MAT.dark,0,.08,0);
+  g.userData.mh = new T.Group(); g.userData.mh.position.set(1.75,1.95,-2.405); g.add(g.userData.mh); box(g.userData.mh,.025,.26,.02,MAT.dark,0,.12,0);
+  box(g,.9,.07,.07,MAT.wood,-1.75,1.75,-2.45);
+  [-2.0,-1.75,-1.5].forEach(x=>sph(g,.035,MAT.gold,x,1.75,-2.4));
+  const lead = cyl(g,.02,.02,.6,MAT.coral,-1.5,1.45,-2.4,8);
+  add(g,new T.Mesh(new T.TorusGeometry(.08,.02,8,16),MAT.coral),-1.5,1.75,-2.39);
+  // a little rain cloud for the saddest moment
+  const cloud = new T.Group(); g.add(cloud); g.userData.cloud = cloud;
+  const cm = M("#8a93a8",.9);
+  [[0,0,.32],[.3,.05,.25],[-.3,.03,.26],[.12,.18,.24],[-.14,.16,.22]].forEach(([x,y,r])=>sph(cloud,r,cm,x,y,0));
+  g.userData.drops = []; for(let k=0;k<10;k++){ const d = cyl(cloud,.012,.012,.1,MAT.sky,0,0,0,6); d.castShadow=false; g.userData.drops.push(d); }
+})();
+
+// ── overlays ──────────────────────────────────────────────────────
+const logo = "http://localhost:8765/ART/logo-3d.png?v=dog2", badge = "http://localhost:8765/ART/badge.png?v=dog2";
+const photo = "http://localhost:8765/photos/happy-after-fetch.jpg";
+const brand = '<div class="brand" style="left:4%;bottom:3.2%;font-size:.95em"><img src="'+logo+'">Dillon\'s Pet Care</div>';
+function cap(text, a, size, top, color){
+  const pop = .7 + .3*Math.min(1, a*1.4) + Math.sin(Math.min(1,a)*Math.PI)*.08;
+  return '<div class="tag" style="top:'+(top||9)+'%;opacity:'+Math.min(1,a*3).toFixed(3)+';transform:translateX(-50%) scale('+pop.toFixed(3)+')">'+
+    '<span class="cap" style="font-size:'+(size||2.9)+'em;color:'+(color||'#fff')+'">'+text+'</span></div>';
+}
+function check(text, a){
+  return '<div class="tag" style="top:9%;opacity:'+Math.min(1,a*3).toFixed(3)+';transform:translateX(-50%) scale('+(.6+.4*Math.min(1,a*2.5)+Math.sin(Math.min(1,a*2)*Math.PI)*.12).toFixed(3)+') rotate(-3deg)">'+
+    '<span class="clock" style="font-size:2.6em;background:#ff6b4a;color:#fff;padding:.1em .6em">'+text+' ✔</span></div>';
+}
+const SC = [
+  {name:"hook", d:1.3}, {name:"stare", d:1.5}, {name:"clock", d:1.5}, {name:"cloud", d:1.6}, {name:"unless", d:1.2},
+  {name:"zoom", d:1.25}, {name:"fetch", d:1.3}, {name:"walk", d:1.2}, {name:"belly", d:1.3}, {name:"photo", d:1.8}, {name:"end", d:4.0},
+];
+const TOTAL = SC.reduce((a,s)=>a+s.d,0);
+const ease = t => t<.5 ? 4*t*t*t : 1-Math.pow(-2*t+2,3)/2;
+const clamp = (x,a=0,b=1) => Math.max(a,Math.min(b,x));
+const lerp = (a,b,t) => a+(b-a)*t;
+const portrait = H > W;
+const SET = {hook:"hall", stare:"hall", clock:"hall", cloud:"hall", unless:"hall", zoom:"yard", fetch:"yard", walk:"walk", belly:"night", photo:"yard", end:"none"};
+let shown = "";
+function show(name){ if(shown===name) return; shown=name; Object.keys(sets).forEach(k=>sets[k].visible=(k===name)); D.dog.visible = name!=="none"; }
+function setDog(x,z,face){ D.dog.position.set(x,0,z); D.dog.rotation.set(0,face,0); }
+const sad = v => { renderer.domElement.style.filter = v>0 ? 'grayscale('+(.75*v)+') brightness('+(1-.18*v)+') contrast('+(1-.1*v)+')' : 'none'; };
+
+function renderAt(t){
+  let acc=0, s=SC[0], lt=0, idx=0;
+  for(let k=0;k<SC.length;k++){ if(t < acc+SC[k].d || k===SC.length-1){ s=SC[k]; lt=t-acc; idx=k; break; } acc+=SC[k].d; }
+  const u = clamp(lt/s.d), a = clamp(lt/.35);
+  show(SET[s.name]);
+  scene.background = col("#bfe6f7"); hemi.intensity = .75; sun.intensity = .8; lamp.intensity = 0; sun.position.set(-6,10,8);
+  D.dog.rotation.set(0,0,0); D.pup.rotation.set(0,0,0);
+  let html = ""; sad(0);
+  const hall = sets.hall.userData;
+  if(hall){ hall.cloud.visible = false; hall.outside.visible = false; }
+
+  if(["hook","stare","clock","cloud","unless"].includes(s.name)){
+    scene.background = col("#e9dcc2"); hemi.intensity = .65;
+    const sadness = s.name==="hook" ? clamp((lt-.6)/.5) : s.name==="unless" ? 1-clamp((lt-.75)/.25) : 1;
+    sad(sadness);
+    // the door
+    let open = 0;
+    if(s.name==="hook") open = 1 - ease(clamp((lt-.15)/.45));
+    if(s.name==="unless") open = ease(clamp((lt-.45)/.5));
+    hall.hinge.rotation.y = open*1.45; hall.outside.visible = open > .02;
+    // the hands of the clock: slow, then spinning through the day
+    const spin = s.name==="clock" ? ease(u)*8*Math.PI*2 : s.name==="cloud"||s.name==="unless" ? 16*Math.PI : 0;
+    hall.mh.rotation.z = -(spin + .2); hall.hh.rotation.z = -(spin/12 + 2.6);
+    if(s.name==="hook"){
+      const run = ease(clamp(lt/.7));
+      setDog(lerp(1.3,.15,run), lerp(.6,-1.6,run), Math.atan2(-1.15,-2.2));
+      dogPose(lt,{walk: run<1?1:0, wag: 14, tongue: run<1});
+      camera.position.set(.6,1.3,portrait?3.4:2.6); camera.fov=44; camera.updateProjectionMatrix(); camera.lookAt(0,.8,-1.8);
+      html = cap("POV: you leave<br>for work 👋", a, 2.9);
+    } else if(s.name==="stare"){
+      setDog(.15,-1.6,Math.PI);
+      dogPose(lt,{wag:0, headX:.25});
+      D.ears.forEach(e=>e.rotation.x = .35); D.tail.rotation.z = 0; D.tail.rotation.x = .5;
+      camera.position.set(lerp(1.5,1.2,u),1.0,(portrait?lerp(1.6,1.2,u):lerp(1.0,.7,u))); camera.fov=42; camera.updateProjectionMatrix(); camera.lookAt(.1,.55,-1.9);
+      html = cap("staring at<br>the door…", a);
+    } else if(s.name==="clock"){
+      setDog(.3,-1.2,-2.3);
+      dogPose(lt,{lie:true, wag:0, headX:.6});
+      D.dog.position.y = .02; D.ears.forEach(e=>e.rotation.x = .35);
+      camera.position.set(1.0,1.5,portrait?1.9:1.3); camera.fov=44; camera.updateProjectionMatrix(); camera.lookAt(1.0,1.3,-1.9);
+      html = cap("…for 8 hours", a);
+    } else if(s.name==="cloud"){
+      setDog(.3,-1.2,-2.3);
+      dogPose(lt,{lie:true, wag:0, headX:.6});
+      D.dog.position.y = .02; D.ears.forEach(e=>e.rotation.x = .35);
+      hall.cloud.visible = true; hall.cloud.position.set(.35, lerp(1.3,.95,ease(clamp(lt/.5))), -1.15); hall.cloud.scale.setScalar(.75);
+      hall.drops.forEach((d,k)=>{ const p = ((lt*2.2 + k*.37) % 1); d.position.set(-.3 + (k%5)*.15, -.25 - p*.75, (k<5?-.08:.08)); });
+      camera.position.set(.5,1.1,portrait?2.6:1.9); camera.fov=44; camera.updateProjectionMatrix(); camera.lookAt(.3,.55,-1.2);
+      html = cap("every. single.<br>day. 😢", a);
+    } else {
+      // "unless…": the door swings open and the pup springs up
+      const up = clamp((lt-.5)/.3);
+      setDog(.15,-1.5, lerp(-2.3, Math.PI, up));
+      dogPose(lt,{lie: up<.5, wag: up>.5 ? 24 : 0, hop: up>=1 ? Math.max(0,Math.sin((lt-.8)*14))*.25 : 0, tongue: up>.5});
+      camera.position.set(.6,1.3,portrait?3.4:2.6); camera.fov=44; camera.updateProjectionMatrix(); camera.lookAt(0,.8,-1.8);
+      html = cap("Unless… 👀", a, 3.2);
+      if(lt>.5) html += '<div style="position:absolute;inset:0;background:#fffbe8;opacity:'+(clamp(1-(lt-.5)/.35)*.75).toFixed(3)+'"></div>';
+    }
+  }
+  else if(s.name==="zoom"){
+    // tearing round the yard in a circle
+    const ang = lt*5.2, R = portrait ? .85 : 1.2;
+    setDog(Math.cos(ang)*R, Math.sin(ang)*R, -ang);
+    dogPose(lt*1.6,{walk:1, wag:26, tongue:true, hop: Math.abs(Math.sin(lt*16))*.05});
+    sets.yard.userData.ball.position.set(-4,.16,-3);
+    camera.position.set(0,3.0,portrait?7.4:5.2); camera.fov=42; camera.updateProjectionMatrix(); camera.lookAt(0,.2,0);
+    html = check("ZOOMIES", a);
+  }
+  else if(s.name==="fetch"){
+    const ball = sets.yard.userData.ball;
+    const f = clamp(lt/.6);
+    const run = ease(clamp(lt/.6));
+    setDog(lerp(-1.4,.3,run), lerp(.8,.1,run), Math.atan2(1.7,-.7));
+    const got = lt >= .6;
+    if(!got) ball.position.set(lerp(2.5,.95,f), .16+Math.sin(f*Math.PI)*1.4, lerp(-1.5,-.12,f));
+    else ball.position.copy(D.head.localToWorld(new T.Vector3(0,-.02,.36)));
+    dogPose(lt,{walk: got?0:1, wag:24, hop: got ? Math.max(0,Math.sin((lt-.65)*12))*.32 : 0, tongue:!got});
+    camera.position.set(.6,1.4,portrait?3.8:2.8); camera.fov=42; camera.updateProjectionMatrix(); camera.lookAt(.4,.5,-.2);
+    html = check("FETCH", a);
+  }
+  else if(s.name==="walk"){
+    const x = -1 + lt*2.1;
+    setDog(x,.2,Math.PI/2);
+    dogPose(lt,{walk:1, wag:14, tongue:true});
+    const L = sets.walk.userData.leash, p1 = new T.Vector3(x+.62,.7,.2), p2 = new T.Vector3(x+2.4,3.2,.9);
+    L.position.copy(p1).add(p2).multiplyScalar(.5); L.scale.y = p1.distanceTo(p2); L.quaternion.setFromUnitVectors(new T.Vector3(0,1,0), p2.clone().sub(p1).normalize());
+    camera.position.set(x+.4,1.3,portrait?5.2:3.8); camera.fov=40; camera.updateProjectionMatrix(); camera.lookAt(x+.4,.55,-.2);
+    html = check("WALKS", a);
+  }
+  else if(s.name==="belly"){
+    hemi.intensity = .75; sun.intensity = .55; scene.background = col("#f3dfc0");
+    // rolled over on the rug, legs kicking happily
+    setDog(-.9,.75,1.35);
+    D.dog.rotation.z = Math.PI*.92 + Math.sin(lt*10)*.08; D.dog.position.y = .62;
+    dogPose(lt,{wag:20, tongue:true, headX:-.3});
+    D.legs.forEach((h,k)=>h.rotation.x = Math.sin(lt*18 + k*1.7)*.6);
+    D.dog.rotation.z = Math.PI*.92 + Math.sin(lt*10)*.08;
+    camera.position.set(-.7,1.9,portrait?4.2:3.1); camera.fov=44; camera.updateProjectionMatrix(); camera.lookAt(-.75,.3,.75);
+    html = check("BELLY RUBS", a);
+  }
+  else if(s.name==="photo"){
+    // the pup sits pretty in the yard while a photo lands on your phone
+    setDog(.1,0,.25);
+    dogPose(lt,{wag:16, tongue:true, headY:Math.sin(lt*3)*.15});
+    sets.yard.userData.ball.position.set(.7,.16,.4);
+    camera.position.set(.3,1.05,portrait?3.4:2.5); camera.fov=40; camera.updateProjectionMatrix(); camera.lookAt(.1,.55,0);
+    const slide = ease(clamp((lt-.15)/.45));
+    html = cap("and you get photos<br>all day 📸", a, 2.4, 7);
+    html += '<div style="position:absolute;left:50%;top:'+(portrait?60:56)+'%;width:'+(portrait?78:56)+'%;transform:translate(-50%,'+((1-slide)*140)+'%);opacity:'+slide.toFixed(3)+';'+
+      'background:#fff;border:.12em solid #2b2340;border-radius:1em;box-shadow:.2em .2em 0 #2b2340;padding:.6em;display:flex;gap:.6em;align-items:center">'+
+      '<img src="'+photo+'" style="width:30%;aspect-ratio:1;object-fit:cover;border-radius:.6em">'+
+      '<div style="text-align:left;font-size:'+(portrait?1.05:.85)+'em"><div style="display:flex;align-items:center;gap:.3em;font-weight:800;color:#5b5270;font-size:.8em"><img src="'+logo+'" style="height:1.3em">DILLON\'S PET CARE · now</div>'+
+      '<div style="font-family:Fredoka,sans-serif;font-weight:700;font-size:1.2em;margin-top:.15em">📸 New photo!</div>'+
+      '<div style="font-weight:700;color:#5b5270">Best day ever. Played fetch for an hour 🎾</div></div></div>';
+  }
+  else {
+    const e = ease(clamp(lt/.6)), P = portrait;
+    html = '<div class="end" style="opacity:'+e+'">'+
+      '<div class="hand" style="font-size:'+(P?2.4:1.7)+'em">so…</div>'+
+      '<h1 style="font-size:'+(P?3.3:2.3)+'em">Don\'t leave them<br>home alone.</h1>'+
+      '<img src="'+badge+'" style="width:'+(P?42:22)+'%;margin:.3em 0;transform:scale('+(.8+.2*e)+') rotate('+((1-e)*-10)+'deg)">'+
+      '<div class="sv" style="font-size:'+(P?1.05:.8)+'em"><span>House sitting</span><span>Drop-in visits</span><span>Dog walking</span></div>'+
+      '<div class="cta" style="font-size:'+(P?1.6:1.1)+'em;margin-top:.5em">Book a free meet &amp; greet</div>'+
+      '<div style="font-family:Fredoka,sans-serif;font-weight:700;font-size:'+(P?1.45:1.0)+'em;margin-top:.35em">(814) 500-8393 · dillonspetcare.com</div>'+
+      '<div style="font-weight:800;font-size:'+(P?1.05:.8)+'em;color:#5b5270">Smithfield &amp; Johnston County, NC</div></div>';
+    camera.position.set(0,1,6); camera.lookAt(0,1,0);
+  }
+  if(s.name!=="end") html += brand;
+  // quick flash on each cut in the happy part, to keep it punchy
+  if(["zoom","fetch","walk","belly","photo"].includes(s.name)) html += '<div style="position:absolute;inset:0;background:#fff;opacity:'+(clamp(1-lt/.12)*.6).toFixed(3)+'"></div>';
+  ov.innerHTML = html;
+  renderer.render(scene, camera);
+  return true;
+}
+window.TOTAL = TOTAL; window.renderAt = renderAt;
+window.ready = Promise.all([document.fonts.load("700 60px Fredoka"), document.fonts.load("700 60px Caveat"), document.fonts.load("800 40px Nunito"),
+  ...[logo,badge,photo].map(src=>new Promise(r=>{ const i=new Image(); i.onload=i.onerror=r; i.src=src; }))]);
+</script>
+</body></html>
