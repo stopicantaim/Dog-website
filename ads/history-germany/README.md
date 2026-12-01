@@ -1,6 +1,6 @@
 # "From badger hunter to belly rubs" 3D history ad
 
-32-second storybook ad telling the real history of the dachshund (Dillon's mascot), in an
+38-second storybook ad telling the real history of the dachshund (Dillon's mascot), in an
 old sepia storybook look that warms up as the centuries pass.
 
 - `dillons-badger-dog-history-vertical.mp4`: 1080×1920, for Reels, Stories, TikTok, YouTube Shorts
@@ -40,3 +40,18 @@ instead of hard cuts.
 The map uses real coastlines from Natural Earth (public domain), turned into SVG by
 `map/mkmap.py` (`npm pack world-atlas@2.0.2`, then `python3 map/mkmap.py package/countries-50m.json mapdata.js`).
 The route runs from Hamburg, where many emigrant ships left from, to New York.
+
+## Real pictures from history
+
+Six scenes end with a real historical picture, taped in like a photo card ("THE REAL THING")
+while the 3D scene dims behind it. All are public domain (or CC0) on Wikimedia Commons and
+free to use in ads; the files are in `hp/`.
+
+| Scene | Picture | Source |
+|---|---|---|
+| bark | "Dachs und Dachshund" (badger & dachshund), chromolithograph, Carl Friedrich Deiker, c. 1875 | [Commons](https://commons.wikimedia.org/wiki/File:Deiker_Jagdbare_Tiere_1093210.jpg) |
+| boar | A pack of dachshunds, engraving by F. Specht, 1800s | [Commons](https://commons.wikimedia.org/wiki/File:Specht_Dachshunde_1772.png) (Commons doubts its "1772" label; Specht lived 1839–1909) |
+| coats | Smooth & long-haired, and wire-haired dachshund plates from Jean Bungartz, *Illustrirtes Muster-Hunde-Buch*, Hamburg, c. 1890 | [p. 94](https://commons.wikimedia.org/wiki/File:Illustrirtes_Muster_Hunde-Buch,_page_94.jpg), [p. 95](https://commons.wikimedia.org/wiki/File:Illustrirtes_Muster_Hunde-Buch,_page_95.jpg) |
+| royal | "Däckel", Sir Edwin Landseer, 1849, Royal Collection (RCIN 403059) | [Commons](https://commons.wikimedia.org/wiki/File:Sir_Edwin_Landseer_(1803-73)_-_D%C3%A4ckel_-_RCIN_403059_-_Royal_Collection.jpg) |
+| ship | Dachshund card, "Dogs of the World" series for Old Judge Cigarettes, Goodwin & Co., 1890 (The Met, CC0) | [Commons](https://commons.wikimedia.org/wiki/File:Dachshund,_from_the_Dogs_of_the_World_series_for_Old_Judge_Cigarettes_MET_DP821791.jpg) |
+| hearth | Photo of two dachshunds, c. 1900–1910, Rijksmuseum RP-F-F01010-AU (CC0) | [Commons](https://commons.wikimedia.org/wiki/File:Twee_takshonden_zittend_voor_een_wit_laken,_RP-F-F01010-AU.jpg) |

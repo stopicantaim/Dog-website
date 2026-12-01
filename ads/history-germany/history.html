@@ -274,10 +274,38 @@ function check(text, a, top){
   return '<div class="tag" style="top:'+(top||9)+'%;opacity:'+Math.min(1,a*3).toFixed(3)+';transform:translateX(-50%) scale('+(.6+.4*Math.min(1,a*2.5)+Math.sin(Math.min(1,a*2)*Math.PI)*.12).toFixed(3)+') rotate(-3deg)">'+
     '<span class="clock" style="font-size:2.6em;background:#ff6b4a;color:#fff;padding:.1em .6em">'+text+' ✔</span></div>';
 }
+// real pictures from history (public domain), shown at the end of a scene as a taped-in card
+const HP = {
+  bark:   [["hp/deiker-badger-dachshund.jpg","Badger &amp; dachshund","C. F. Deiker, c. 1875"]],
+  boar:   [["hp/specht-dachshunds.jpg","A pack of dachshunds","engraving by F. Specht, 1800s"]],
+  coats:  [["hp/bungartz-smooth-longhaired.jpg","smooth &amp; long-haired","J. Bungartz, German dog book, c. 1890"],["hp/bungartz-wirehaired.jpg","wire-haired","J. Bungartz, c. 1890"]],
+  royal:  [["hp/landseer-daeckel-1849.jpg","“Däckel”","painted by Edwin Landseer, 1849 · Royal Collection"]],
+  ship:   [["hp/old-judge-card-1890.jpg","An American trading card","Old Judge Cigarettes, New York, 1890"]],
+  hearth: [["hp/rijksmuseum-photo-1900.jpg","A real photo of two dachshunds","c. 1900–1910 · Rijksmuseum"]],
+};
+function photoCards(name, lt, d){
+  const set = HP[name]; if(!set) return "";
+  const v = ease(clamp((lt-(d-1.5))/.4)); if(v<=0) return "";
+  const P = portrait, two = set.length>1;
+  let h = '<div style="position:absolute;inset:0;background:rgba(30,18,8,'+(.5*v).toFixed(3)+')"></div>';
+  if(P) h += '<div style="position:absolute;left:50%;top:32.5%;transform:translateX(-50%);opacity:'+v.toFixed(3)+'"><span class="stamp" style="font-size:'+(P?.95:.8)+'em;transform:rotate(-2deg)">THE REAL THING</span></div>';
+  set.forEach(([src,title,credit],k)=>{
+    const w = two ? (P?44:29) : (P?80:44), left = two ? (P?[4,52][k]:[20,52][k]) : (100-w)/2;
+    const tilt = two ? [-4,3.5][k] : (name.length%2 ? -2.5 : 2.5);
+    h += '<div style="position:absolute;left:'+left+'%;top:'+(P?(two?39:38):(two?33:34))+'%;width:'+w+'%;opacity:'+v.toFixed(3)+';'+
+      'transform:translateY('+((1-v)*12).toFixed(1)+'%) rotate('+(tilt*(.6+.4*v)).toFixed(2)+'deg) scale('+(.9+.1*v).toFixed(3)+');'+
+      'background:#fffaf0;padding:'+(P?'.45em .45em .3em':'.35em .35em .25em')+';box-shadow:.25em .35em .8em rgba(0,0,0,.45)">'+
+      '<div style="position:absolute;left:35%;top:-.55em;width:30%;height:1.1em;background:rgba(236,214,160,.9);transform:rotate(-3deg)"></div>'+
+      '<img src="'+src+'" style="display:block;width:100%;filter:sepia(.15)">'+
+      '<div style="font-family:Caveat,cursive;font-weight:700;color:#3a2a1a;font-size:'+(P?(two?1.25:1.6):(two?.95:1.15))+'em;line-height:1.05;margin-top:.15em;text-align:center">'+title+'</div>'+
+      '<div style="font-family:Nunito,sans-serif;font-weight:800;color:#7a6a58;font-size:'+(P?(two?.5:.62):(two?.42:.5))+'em;text-align:center;margin-bottom:.1em">'+credit+'</div></div>';
+  });
+  return h;
+}
 const stamp = (text, a, top) => '<div class="tag" style="top:'+(top||6.5)+'%;opacity:'+Math.min(1,a*3).toFixed(3)+';transform:translateX(-50%) scale('+(1.25-.25*clamp(a*2.5)).toFixed(3)+')">'+
   '<span class="stamp">'+text+'</span></div>';
-const SC = [ {name:"forest", d:2.6}, {name:"name", d:2.6}, {name:"burrow", d:2.6}, {name:"bark", d:2.3}, {name:"boar", d:2.6}, {name:"rabbit", d:2.4},
-  {name:"coats", d:2.8}, {name:"royal", d:2.6}, {name:"map", d:2.6}, {name:"ship", d:2.5}, {name:"hearth", d:2.6}, {name:"end", d:4.0} ];
+const SC = [ {name:"forest", d:2.6}, {name:"name", d:2.6}, {name:"burrow", d:2.6}, {name:"bark", d:3.3}, {name:"boar", d:3.6}, {name:"rabbit", d:2.4},
+  {name:"coats", d:3.8}, {name:"royal", d:3.6}, {name:"map", d:2.6}, {name:"ship", d:3.5}, {name:"hearth", d:3.6}, {name:"end", d:4.0} ];
 const TOTAL = SC.reduce((a,s)=>a+s.d,0);
 const ease = t => t<.5 ? 4*t*t*t : 1-Math.pow(-2*t+2,3)/2;
 const clamp = (x,a=0,b=1) => Math.max(a,Math.min(b,x));
@@ -492,6 +520,7 @@ function renderAt(t){
   old(oldness);
   html = aged(t, oldness) + html;
   if(s.name!=="end") html += brand;
+  html += photoCards(s.name, lt, s.d);
   const soft = ["royal","map","ship","hearth"].includes(s.name);
   if(s.name!=="forest" && s.name!=="end" && !soft) html += '<div style="position:absolute;inset:0;background:#2b1a0c;opacity:'+(clamp(1-lt/.18)*.5).toFixed(3)+'"></div>';
   if(soft){
@@ -506,6 +535,6 @@ function renderAt(t){
 }
 window.TOTAL = TOTAL; window.renderAt = renderAt;
 window.ready = Promise.all([document.fonts.load("700 60px Fredoka"), document.fonts.load("700 60px Caveat"), document.fonts.load("800 40px Nunito"),
-  ...[logo,badge].map(src=>new Promise(r=>{ const i=new Image(); i.onload=i.onerror=r; i.src=src; }))]);
+  ...[logo,badge,...Object.values(HP).flat().map(c=>c[0])].map(src=>new Promise(r=>{ const i=new Image(); i.onload=i.onerror=r; i.src=src; }))]);
 </script>
 </body></html>

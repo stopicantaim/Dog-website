@@ -3,12 +3,12 @@
 entirely in code (no samples, nothing licensed): a hunting-horn call and an oom-pah
 polka for 1600s Germany, birds, digging, cartoon woofs, a grumpy badger, a music box,
 fire crackles and a cuckoo clock, a grunting boar, rabbit boings, a royal fanfare and minuet, a sea
-waltz over the map, waves, gulls and a ship's bell for the voyage, then a polka reprise. Writes a 32.2 s 48 kHz stereo WAV.
+waltz over the map, waves, gulls and a ship's bell for the voyage, then a polka reprise. Writes a 38.2 s 48 kHz stereo WAV.
 """
 import numpy as np, wave, sys
 
 SR = 48000
-DUR = 32.2
+DUR = 38.2
 N = int(SR*DUR)
 L = np.zeros(N); R = np.zeros(N)
 rng = np.random.default_rng(7)
@@ -95,7 +95,9 @@ def whoosh(dur=.3):
 
 
 # timeline (s): forest 0 · name 2.6 · burrow 5.2 · bark 7.8 · boar 10.1 · rabbit 12.7 · coats 15.1
-#               royal 17.9 · map 20.5 · ship 23.1 · hearth 25.6 · end 28.2
+#               royal 17.9 · map 20.5 · ship 23.1 · hearth 25.6 · end 28.2  (the original layout;
+#  sound effects below are written on that layout and shifted by shift() to the current one, where
+#  the scenes with a real-history picture card at the end are a second or so longer)
 def accordion(f, dur):
     """Reedy accordion: a few saw-ish harmonics, two voices a hair apart, gentle tremolo."""
     t = np.arange(int(SR*dur))/SR
@@ -127,6 +129,14 @@ def bark(f0=520):
 def chirp(f0, f1, d=.07):
     return sweep(f0, f1, d)*np.sin(np.pi*np.arange(int(SR*d))/int(SR*d))
 
+OLD = [0, 2.6, 5.2, 7.8, 10.1, 12.7, 15.1, 17.9, 20.5, 23.1, 25.6, 28.2]
+NEW = [0, 2.6, 5.2, 7.8, 11.1, 14.7, 17.1, 20.9, 24.5, 27.1, 30.6, 34.2]
+def shift(t):
+    i = max(k for k in range(len(OLD)) if OLD[k] <= t + 1e-6)
+    return NEW[i] + t - OLD[i]
+place_abs = place
+def place(sig, t, gain=1.0, pan=0.0): place_abs(sig, shift(t), gain, pan)
+
 # ── 1600s: hunting horn, then an oom-pah polka ─────────────────
 for t0, n, d in [(.05,'G4',.28),(.35,'D5',.28),(.65,'G5',.7)]:
     place(horn(freq(n), d), t0, .17, pan=-.15)
@@ -134,12 +144,12 @@ BPM = 116; BEAT = 60/BPM
 POL = [('G',['G3','B3','D4'],'G2','D2'),('D',['F#3','A3','D4'],'D2','A1'),('D',['F#3','A3','D4'],'D2','A1'),('G',['G3','B3','D4'],'G2','D2')]
 TUNE = ['B4','D5','G5','D5', 'A4','C5','F#5','D5', 'C5','A4','F#4','A4', 'B4','G4','D5','G4']
 t = 1.4; k = 0
-while t < 17.8:
+while t < 20.8:
     name, ch, r1, r2 = POL[(k//4)%4]
-    place(tuba(freq(r1 if k%2==0 else r2), .34), t, .32)                 # oom
-    for j, n in enumerate(ch): place(accordion(freq(n), .2), t+BEAT/2, .07, pan=-.2)   # pah
-    place(accordion(freq(TUNE[k%16]), BEAT*.9), t, .11, pan=.2)
-    if k%2==1: place(shaker(), t+BEAT/2, .03, pan=.4)
+    place_abs(tuba(freq(r1 if k%2==0 else r2), .34), t, .32)                 # oom
+    for j, n in enumerate(ch): place_abs(accordion(freq(n), .2), t+BEAT/2, .07, pan=-.2)   # pah
+    place_abs(accordion(freq(TUNE[k%16]), BEAT*.9), t, .11, pan=.2)
+    if k%2==1: place_abs(shaker(), t+BEAT/2, .03, pan=.4)
     t += BEAT; k += 1
 # forest birds
 for tt, f0, f1 in [(1.0,3200,4200),(1.12,3300,4400),(1.9,2800,3600),(2.05,2900,3800),(4.4,3400,4600)]:
@@ -174,47 +184,53 @@ MIN = ['E5','C5','D5','E5','G5','D5','C5']
 for j, n in enumerate(MIN): place(pluck(freq(n), .5 if j<6 else .4, .9), 19.05 + j*.17, .12, pan=.2)
 for j, n in enumerate(['C3','G3','C3']): place(pluck(freq(n), .5, .7), 19.05 + j*.34, .1, pan=-.2)
 # map: a soft page-turn, then a lilting sea waltz on the accordion that carries on over the ship
-place(whoosh(.45), 20.25, .22)
+place_abs(whoosh(.45), 24.25, .22)
 for k2 in range(24): place(noise_burst(.01, lo=2, decay=.003), 20.9 + k2*.08, .05, pan=.3*np.sin(k2))   # the dotted line being drawn
 place(bell(freq('E6'), .9), 22.75, .12); place(bell(freq('B5'), 1.2), 22.9, .12)                        # landfall
-BW = .4
+BW = .49
 SEA = [('D5',2),('B4',1),('G4',2),('B4',1),('A4',2),('F#4',1),('G4',3)]
-tt = 20.7
-for n, d in SEA: place(accordion(freq(n), d*BW*(.8 if n=='G4' and d==3 else .95)), tt, .11, pan=.1); tt += d*BW
-for j in range(int((tt-20.7)/(3*BW))):
-    t0 = 20.7 + j*3*BW; r, c = [('G2',['G3','B3','D4']),('D2',['F#3','A3','D4']),('C2',['E3','G3','C4']),('G2',['G3','B3','D4'])][j%4]
-    place(tuba(freq(r), .45), t0, .22)
+tt = 24.7
+for n, d in SEA: place_abs(accordion(freq(n), d*BW*(.8 if n=='G4' and d==3 else .95)), tt, .11, pan=.1); tt += d*BW
+for j in range(int((tt-24.7)/(3*BW))):
+    t0 = 24.7 + j*3*BW; r, c = [('G2',['G3','B3','D4']),('D2',['F#3','A3','D4']),('C2',['E3','G3','C4']),('G2',['G3','B3','D4'])][j%4]
+    place_abs(tuba(freq(r), .45), t0, .22)
     for b in (1,2):
-        for n in c: place(accordion(freq(n), BW*.6), t0+b*BW, .04, pan=-.2)
+        for n in c: place_abs(accordion(freq(n), BW*.6), t0+b*BW, .04, pan=-.2)
 # ship: waves, gulls and a ship's bell
-for k2 in range(4):
+for k2 in range(6):
     n = int(SR*1.1); w = np.convolve(rng.uniform(-1,1,n), np.ones(40)/40, 'same')*np.sin(np.pi*np.arange(n)/n)**2
     place(w, 22.95 + k2*.55, .5, pan=(k2%2-.5)*.8)
 for tt in (23.5, 24.6): place(np.concatenate([sweep(1800,2600,.12), sweep(2600,1500,.18)]), tt, .04, pan=.6)
 for tt in (23.2, 23.5): place(bell(freq('A5'), 1.0), tt, .14)
 # hearth: soft music box, fire crackles, and a cuckoo clock
 mb = ['D5','B4','G4','B4','A4','F#4','G4']
-for j, n in enumerate(mb): place(bell(freq(n), .8 if j<6 else 1.0), 25.75 + j*.26, .1, pan=.2)
+for j, n in enumerate(mb): place_abs(bell(freq(n), .8 if j<6 else 1.0), 30.75 + j*.4, .1, pan=.2)
 for n in ['G3','B3','D4']: place(pluck(freq(n), 1.8, .3), 25.7, .06)
 place(bass(freq('G2'), 1.4), 25.7, .14)
-for k2 in range(28): place(noise_burst(.012, decay=.003), 25.65 + rng.uniform(0,2.3), rng.uniform(.04,.1), pan=rng.uniform(-.2,.2))
+for k2 in range(28): place(noise_burst(.012, decay=.003), 25.65 + rng.uniform(0,3.3), rng.uniform(.04,.1), pan=rng.uniform(-.2,.2))
 for tt, n in [(26.9,'E5'),(27.15,'C#5')]:
     tc = np.arange(int(SR*.22))/SR
     place(np.sin(2*np.pi*freq(n)*tc)*np.minimum(1,tc/.01)*np.exp(-tc/.12), tt, .2, pan=.4)
 # end card: the polka comes back for a happy finish
-BEAT = 60/124; t = 28.2; k = 0
-while t < 30.9:
+BEAT = 60/124; t = 34.2; k = 0
+while t < 36.9:
     name, ch, r1, r2 = POL[(k//4)%4]
-    place(tuba(freq(r1 if k%2==0 else r2), .34), t, .32)
-    for j, n in enumerate(ch): place(accordion(freq(n), .2), t+BEAT/2, .07, pan=-.2)
-    place(accordion(freq(TUNE[k%16]), BEAT*.9), t, .11, pan=.2)
-    place(shaker(), t+BEAT/2, .03, pan=.4)
+    place_abs(tuba(freq(r1 if k%2==0 else r2), .34), t, .32)
+    for j, n in enumerate(ch): place_abs(accordion(freq(n), .2), t+BEAT/2, .07, pan=-.2)
+    place_abs(accordion(freq(TUNE[k%16]), BEAT*.9), t, .11, pan=.2)
+    place_abs(shaker(), t+BEAT/2, .03, pan=.4)
     t += BEAT; k += 1
-fin = 31.45
-for n in ['G3','B3','D4','G4']: place(accordion(freq(n), .7), fin, .1)
-place(tuba(freq('G2'), .7), fin, .35)
-for j, n in enumerate(['G5','B5','D6']): place(bell(freq(n), .8), fin + j*.05, .12)
-place(bark(560), fin+.3, .3)
+fin = 37.45
+for n in ['G3','B3','D4','G4']: place_abs(accordion(freq(n), .7), fin, .1)
+place_abs(tuba(freq('G2'), .7), fin, .35)
+for j, n in enumerate(['G5','B5','D6']): place_abs(bell(freq(n), .8), fin + j*.05, .12)
+place_abs(bark(560), fin+.3, .3)
+# a soft paper slide and a camera click each time a real-history picture appears
+for tc in (9.6, 13.2, 19.4, 23.0, 29.1, 32.7):
+    place_abs(whoosh(.3), tc-.05, .12)
+    place_abs(noise_burst(.012, lo=2, decay=.003), tc+.12, .25); place_abs(noise_burst(.02, lo=3, decay=.006), tc+.16, .18)
+# the royal scene is longer now: a little harpsichord flourish under the painting
+for j, n in enumerate(['C5','E5','G5','C6']): place_abs(pluck(freq(n), .7, .9), 23.25 + j*.12, .1, pan=.2)
 
 mix = np.stack([L, R], 1)
 mix[:int(SR*.03)] *= np.linspace(0,1,int(SR*.03))[:,None]
