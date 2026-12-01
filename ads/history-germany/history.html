@@ -63,18 +63,19 @@ function tree(g,x,z,s=1){ cyl(g,.12*s,.16*s,1.2*s,MAT.trunk,x,.6*s,z); sph(g,.7*
 const D = Services3D.buildDog({dogStyle:"blacktan", ink:"#2f5d3a"});
 D.dog.traverse(o=>{ if(o.isMesh) o.castShadow = true; });
 scene.add(D.dog);
-function dogPose(t, o){
+function poseOf(X, t, o){
   // o: {walk:0..1, wag:speed, hop:height, headY, headX, tongue, lie}
   o = o||{};
   const w = o.walk||0, stride = Math.sin(t*15);
-  D.legs.forEach((h,k)=>{ h.rotation.x = w*(k===0||k===3 ? stride : -stride)*.6 + (o.lie ? (k<2?-1.35:1.35) : 0); });
-  D.pup.position.y = (o.hop||0) + w*Math.abs(Math.sin(t*15))*.04 + (o.lie ? -.2 : 0);
-  D.pup.rotation.set(0,0,0); D.pup.scale.set(1.12,1.12,1.12);
-  D.tail.rotation.z = Math.sin(t*(o.wag||12))*(o.lie ? .15 : .5); D.tail.rotation.x = -.15;
-  D.head.rotation.set(o.headX||0, o.headY||0, o.headZ||0);
-  D.ears.forEach((e,k)=>{ e.rotation.x = -(o.hop||0)*1.6 + w*Math.sin(t*15+k)*.15; });
-  D.tongue.visible = !!o.tongue;
+  X.legs.forEach((h,k)=>{ h.rotation.x = w*(k===0||k===3 ? stride : -stride)*.6 + (o.lie ? (k<2?-1.35:1.35) : 0); });
+  X.pup.position.y = (o.hop||0) + w*Math.abs(Math.sin(t*15))*.04 + (o.lie ? -.2 : 0);
+  X.pup.rotation.set(0,0,0); X.pup.scale.set(1.12,1.12,1.12);
+  X.tail.rotation.z = Math.sin(t*(o.wag||12))*(o.lie ? .15 : .5); X.tail.rotation.x = -.15;
+  X.head.rotation.set(o.headX||0, o.headY||0, o.headZ||0);
+  X.ears.forEach((e,k)=>{ e.rotation.x = -(o.hop||0)*1.6 + w*Math.sin(t*15+k)*.15; });
+  X.tongue.visible = !!o.tongue;
 }
+const dogPose = (t,o) => poseOf(D,t,o);
 
 
 // ── sets (each a group, shown one at a time) ──────────────────────
@@ -152,68 +153,99 @@ function pine(g,x,z,s=1){ cyl(g,.1*s,.14*s,.9*s,MAT.trunk,x,.45*s,z);
   cyl(g,.3,.26,.32,MAT.trunk,1.5,.16,-1.8);
 })();
 
-// 3. today in Smithfield: the cosy living room from the other ads
+// ── more dachshunds: a long-haired one and a wire-haired one (for the pack and the coats) ──
+const DL = Services3D.buildDog({dogStyle:"longhair", ink:"#2f5d3a"});
+const DW = Services3D.buildDog({dogStyle:"red", ink:"#2f5d3a"});
 (function(){
-  const g = mk("night");
-  box(g,8,.1,6,MAT.floor,0,-.05,0);
-  for(let z=-2.8;z<3;z+=.34) box(g,8,.004,.02,MAT.boards,0,.002,z);
-  add(g,new T.Mesh(new T.PlaneGeometry(8,3.2),MAT.roomwall),0,1.6,-2.5);
-  add(g,new T.Mesh(new T.PlaneGeometry(8,.85),MAT.green),0,.425,-2.49);
-  const win = new T.Group(); win.position.set(-1.6,1.75,-2.48); g.add(win);
-  box(win,1.3,1,.05,MAT.trim,0,0,0); add(win,new T.Mesh(new T.PlaneGeometry(1.15,.85),new T.MeshBasicMaterial({color:col("#bfe6f7")})),0,0,.03);
-  box(win,.04,.85,.02,MAT.trim,0,0,.05); box(win,1.15,.04,.02,MAT.trim,0,0,.05);
-  const rug = cyl(g,1.5,1.5,.02,MAT.gold,.2,.011,-.2,48); rug.scale.z = .6;
-  const bed = add(g,new T.Mesh(new T.TorusGeometry(.62,.2,16,40),MAT.green),.2,.18,-.3); bed.rotation.x = -Math.PI/2;
-  cyl(g,.6,.6,.1,MAT.cream,.2,.08,-.3);
-  cyl(g,.18,.14,.34,MAT.wood,-2.6,.17,-1.9); sph(g,.32,MAT.leaf,-2.6,.55,-1.9); sph(g,.22,MAT.leaf2,-2.48,.8,-1.84);
-  box(g,2.4,.48,.8,MAT.green,-1,.28,-2.0); box(g,2.4,.7,.22,MAT.green,-1,.68,-2.38);
-  box(g,1.0,.13,.66,MAT.cream,-1.55,.58,-1.95); box(g,1.0,.13,.66,MAT.cream,-.45,.58,-1.95);
+  // wire-haired: grizzled beard and bushy eyebrows
+  const grz = M("#8a6a4c",.95);
+  const beard = new T.Mesh(new T.SphereGeometry(.09,14,10),grz); beard.scale.set(1,.9,1.3); beard.position.set(0,-.07,.24); DW.head.add(beard);
+  [-.075,.075].forEach(x=>{ const b = new T.Mesh(new T.SphereGeometry(.045,10,8),grz); b.scale.set(1.3,.6,.8); b.position.set(x,.165,.12); DW.head.add(b); });
+  for(let z=-.3; z<=.3; z+=.15){ const r = new T.Mesh(new T.SphereGeometry(.06,10,8),grz); r.scale.set(1.2,.35,1.6); r.position.set(0,.5,z); DW.pup.add(r); }
+})();
+[DL,DW].forEach(X=>{ X.dog.traverse(o=>{ if(o.isMesh) o.castShadow = true; }); X.dog.visible = false; scene.add(X.dog); });
+// a little gold crown for the royal scene
+const crown = new T.Group(); D.head.add(crown); crown.position.set(0,.22,-.02); crown.visible = false;
+(function(){ const gold = M("#ffc845",.35,{metalness:.5});
+  const band = new T.Mesh(new T.CylinderGeometry(.1,.1,.06,20,1,true),gold); crown.add(band);
+  for(let k=0;k<5;k++){ const a = k*Math.PI*2/5, c = new T.Mesh(new T.ConeGeometry(.03,.08,8),gold); c.position.set(Math.sin(a)*.1,.06,Math.cos(a)*.1); crown.add(c);
+    const j = new T.Mesh(new T.SphereGeometry(.018,8,6),M(k%2?"#ff6b4a":"#5aa0e0",.3)); j.position.set(Math.sin(a)*.1,.0,Math.cos(a)*.1+.0); j.position.multiplyScalar(1.04); crown.add(j); } })();
+
+// wild boar and a rabbit, out in the forest
+(function(){
+  const g = sets.forest;
+  const boar = new T.Group(); g.add(boar); g.userData.boar = boar; boar.visible = false;
+  const hide = M("#5a4030",.95), snt = M("#b88a78",.8), tusk = M("#fffaf0",.5), blk = M("#1b1b1b",.3);
+  const bd = new T.Mesh(new T.SphereGeometry(.45,24,16),hide); bd.scale.set(.9,.8,1.45); bd.position.set(0,.62,0); bd.castShadow = true; boar.add(bd);
+  for(let z=-.45; z<=.4; z+=.12){ const c = new T.Mesh(new T.ConeGeometry(.05,.18,6),hide); c.position.set(0,.98+Math.cos(z*2)*.02,z); boar.add(c); }
+  const hg = new T.Group(); hg.position.set(0,.66,.62); boar.add(hg); boar.userData.head = hg;
+  const hd = new T.Mesh(new T.SphereGeometry(.3,20,14),hide); hd.scale.set(.85,.85,1.1); hd.castShadow = true; hg.add(hd);
+  const sn = new T.Mesh(new T.CylinderGeometry(.12,.14,.22,18),snt); sn.rotation.x = Math.PI/2; sn.position.set(0,-.06,.33); hg.add(sn);
+  [-.05,.05].forEach(x=>{ const n = new T.Mesh(new T.SphereGeometry(.025,8,6),blk); n.position.set(x,-.05,.445); hg.add(n); });
+  [-1,1].forEach(s=>{ const t = new T.Mesh(new T.ConeGeometry(.03,.16,8),tusk); t.position.set(s*.12,-.1,.33); t.rotation.set(-.4,0,-s*.5); hg.add(t);
+    const e = new T.Mesh(new T.SphereGeometry(.03,8,6),blk); e.position.set(s*.12,.08,.22); hg.add(e);
+    const ear = new T.Mesh(new T.ConeGeometry(.07,.16,8),hide); ear.position.set(s*.17,.24,.02); ear.rotation.z = -s*.4; hg.add(ear); });
+  [[-.2,.35],[.2,.35],[-.2,-.4],[.2,-.4]].forEach(([x,z])=>{ const l = new T.Mesh(new T.CylinderGeometry(.06,.05,.34,10),hide); l.position.set(x,.17,z); l.castShadow = true; boar.add(l); });
+  const tl = new T.Mesh(new T.CylinderGeometry(.015,.015,.2,6),hide); tl.position.set(0,.65,-.68); tl.rotation.x = -.6; boar.add(tl);
+
+  const rab = new T.Group(); g.add(rab); g.userData.rabbit = rab; rab.visible = false;
+  const fur = M("#cfc4b4",.95), wh = M("#fffaf0",.9), pk = M("#e9a7a7",.6);
+  const rb = new T.Mesh(new T.SphereGeometry(.17,18,12),fur); rb.scale.set(.9,.85,1.2); rb.position.set(0,.17,0); rb.castShadow = true; rab.add(rb);
+  const rh = new T.Mesh(new T.SphereGeometry(.11,16,12),fur); rh.position.set(0,.3,.17); rh.castShadow = true; rab.add(rh);
+  [-1,1].forEach(s=>{ const e = new T.Mesh(new T.SphereGeometry(.05,10,8),fur); e.scale.set(.6,2.6,.5); e.position.set(s*.05,.48,.12); e.rotation.set(-.35,0,-s*.15); rab.add(e);
+    const ei = new T.Mesh(new T.SphereGeometry(.03,8,6),pk); ei.scale.set(.5,3.2,.3); ei.position.set(s*.05,.48,.145); ei.rotation.set(-.35,0,-s*.15); rab.add(ei);
+    const ey = new T.Mesh(new T.SphereGeometry(.018,8,6),blk); ey.position.set(s*.06,.33,.25); rab.add(ey); });
+  const pt = new T.Mesh(new T.SphereGeometry(.07,10,8),wh); pt.position.set(0,.2,-.2); rab.add(pt);
 })();
 
-// a friendly cartoon sitter in a coral Dillon's Pet Care shirt, for the belly rubs
-const guy = new T.Group(); guy.visible = false; scene.add(guy);
+// 1800s: a royal drawing room
 (function(){
-  const skin = M("#e9b48e",.7), shirt = M("#ff6b4a",.85), jeans = M("#3d5a8a",.9), shoe = M("#2b2340",.7), hair = M("#4a3123",.9), white = M("#fffaf0",.8);
-  const cap = (r,h,m,parent) => { const g = new T.Group(); const c = new T.Mesh(new T.CylinderGeometry(r,r,h,18),m); c.castShadow=true; g.add(c);
-    [-1,1].forEach(s=>{ const e = new T.Mesh(new T.SphereGeometry(r,18,12),m); e.position.y = s*h/2; e.castShadow=true; g.add(e); }); parent.add(g); return g; };
-  // kneeling legs: thighs forward, shins flat on the floor behind
-  [-.16,.16].forEach(x=>{ const th = cap(.1,.32,jeans,guy); th.position.set(x,.34,.12); th.rotation.x = 1.25;
-    const sh = cap(.09,.36,jeans,guy); sh.position.set(x,.1,-.12); sh.rotation.x = Math.PI/2;
-    const ft = new T.Mesh(new T.BoxGeometry(.14,.1,.22),shoe); ft.position.set(x,.06,-.38); ft.castShadow=true; guy.add(ft); });
-  // body, leaning in toward the pup
-  guy.userData.torso = new T.Group(); guy.userData.torso.position.set(0,.5,.08); guy.add(guy.userData.torso);
-  const T0 = guy.userData.torso;
-  const body = cap(.24,.34,shirt,T0); body.position.y = .3; body.scale.set(1,1,.8);
-  // a little paw-print logo on the shirt
-  const lc = document.createElement("canvas"); lc.width = lc.height = 128; const lx = lc.getContext("2d");
-  lx.fillStyle = "#fffaf0"; [[64,82,24],[38,50,11],[56,36,11],[74,36,11],[92,50,11]].forEach(([x,y,r])=>{ lx.beginPath(); lx.arc(x,y,r,0,Math.PI*2); lx.fill(); });
-  const lt = new T.CanvasTexture(lc); lt.encoding = T.sRGBEncoding;
-  const logoM = new T.Mesh(new T.PlaneGeometry(.16,.16), new T.MeshBasicMaterial({map:lt, transparent:true})); logoM.position.set(-.09,.4,.2); T0.add(logoM);
-  // head, face and cap
-  const head = new T.Group(); head.position.set(0,.82,.02); T0.add(head); guy.userData.head = head;
-  const hd = new T.Mesh(new T.SphereGeometry(.2,24,18),skin); hd.castShadow = true; head.add(hd);
-  [-.2,.2].forEach(x=>{ const ear = new T.Mesh(new T.SphereGeometry(.045,10,8),skin); ear.position.set(x,0,0); head.add(ear); });
-  [-.07,.07].forEach(x=>{ const e = new T.Mesh(new T.SphereGeometry(.024,10,8),M("#2b2340",.3)); e.position.set(x,.03,.18); head.add(e); });
-  const smile = new T.Mesh(new T.TorusGeometry(.06,.012,8,16,Math.PI),M("#7a3a2a",.6)); smile.position.set(0,-.05,.18); smile.rotation.z = Math.PI; head.add(smile);
-  // short brown hair: a cap of hair over the top and back, with a little swoop at the front
-  const hr = new T.Mesh(new T.SphereGeometry(.212,24,14,0,Math.PI*2,0,Math.PI*.5),hair); hr.position.set(0,.02,-.01); hr.rotation.x = -.25; hr.castShadow = true; head.add(hr);
-  const swoop = new T.Mesh(new T.SphereGeometry(.09,14,10),hair); swoop.scale.set(1.5,.55,1); swoop.position.set(.05,.17,.12); swoop.rotation.z = -.3; head.add(swoop);
-  // arms: one rubbing the belly, one resting on a knee (each an upper arm + forearm + hand)
-  function arm(){ const a = {up: cap(.065,.22,shirt,guy), fo: cap(.055,.2,skin,guy), hand: new T.Mesh(new T.SphereGeometry(.075,14,10),skin)};
-    a.hand.castShadow = true; guy.add(a.hand); return a; }
-  guy.userData.arms = [arm(), arm()];
+  const g = mk("palace");
+  const fl = add(g,new T.Mesh(new T.PlaneGeometry(10,8),M("#e8dcc4",.6)),0,0,0); fl.rotation.x = -Math.PI/2;
+  for(let x=-5;x<5;x+=1) for(let z=-4;z<4;z+=1) if(((x+z)%2+2)%2===0){ const t = add(g,new T.Mesh(new T.PlaneGeometry(1,1),M("#bfae8e",.6)),x+.5,.002,z+.5); t.rotation.x = -Math.PI/2; }
+  const carpet = add(g,new T.Mesh(new T.PlaneGeometry(2.2,6),M("#9e2b32",.9)),0,.004,0); carpet.rotation.x = -Math.PI/2;
+  add(g,new T.Mesh(new T.PlaneGeometry(10,4),M("#f3e6cc",.9)),0,2,-2.5);
+  const gold = M("#d9a93a",.35,{metalness:.4}), velvet = M("#9e2b32",.85);
+  [-2.6,2.6].forEach(x=>{ cyl(g,.16,.18,3.4,M("#fffaf0",.7),x,1.7,-2.3); cyl(g,.26,.26,.12,gold,x,3.35,-2.3); cyl(g,.26,.26,.12,gold,x,.06,-2.3); });
+  // red curtains
+  [-1,1].forEach(s=>{ for(let k=0;k<4;k++) cyl(g,.18,.22,3.5,velvet,s*(3.3+k*.28),1.75,-2.3+k*.05,14); });
+  box(g,8,.25,.2,gold,0,3.6,-2.3);
+  // a big gold-framed painting of a dog
+  box(g,1.7,1.3,.08,gold,0,2.15,-2.44); box(g,1.45,1.05,.02,M("#3d5a4a",.9),0,2.15,-2.39);
+  const pc = add(g,new T.Mesh(new T.SphereGeometry(.18,16,12),M("#2b211c",.8)),0,2.0,-2.37); pc.scale.set(2.2,.8,.2);
+  const ph = add(g,new T.Mesh(new T.SphereGeometry(.12,14,10),M("#2b211c",.8)),.4,2.18,-2.37); ph.scale.set(1.3,1,.2);
+  // the velvet cushion on a gilded stool, with gold tassels
+  cyl(g,.5,.44,.08,gold,0,.42,-.4,32);
+  [[-.35,-.25],[.35,-.25],[-.35,.25],[.35,.25]].forEach(([a,b])=>cyl(g,.04,.03,.4,gold,a,.2,-.4+b,10));
+  const cu = add(g,new T.Mesh(new T.SphereGeometry(.5,28,16),velvet),0,.55,-.4); cu.scale.set(1.1,.25,.85);
+  [[-.52,-.38],[.52,-.38],[-.52,.32],[.52,.32]].forEach(([a,b])=>{ sph(g,.04,gold,a,.55,-.4+b); cyl(g,.03,.012,.12,gold,a,.47,-.4+b,8); });
 })();
-// point a limb segment from a to b
-function seg(o, a, b){ o.position.copy(a).add(b).multiplyScalar(.5); o.quaternion.setFromUnitVectors(new T.Vector3(0,1,0), b.clone().sub(a).normalize());
-  const len = a.distanceTo(b); o.scale.set(1, len/.42, 1); }
-function poseArm(arm, shoulder, hand){
-  // the arm's parts live inside the guy, so work in his own coordinates
-  guy.updateMatrixWorld(true);
-  shoulder = guy.worldToLocal(shoulder.clone()); hand = guy.worldToLocal(hand.clone());
-  // elbow: halfway, pushed out and down a little so the arm bends naturally
-  const elbow = shoulder.clone().lerp(hand, .5).add(new T.Vector3(0,-.08,0));
-  seg(arm.up, shoulder, elbow); seg(arm.fo, elbow, hand); arm.hand.position.copy(hand);
-}
+
+// 1880s: across the Atlantic on a sailing ship
+(function(){
+  const g = mk("sea");
+  const sea = add(g,new T.Mesh(new T.PlaneGeometry(200,200),M("#5aa0c8",.35)),0,0,0); sea.rotation.x = -Math.PI/2; sea.receiveShadow = true;
+  g.userData.waves = [];
+  for(let k=0;k<40;k++){ const w = add(g,new T.Mesh(new T.SphereGeometry(.4,12,6,0,Math.PI*2,0,Math.PI/2),M("#7fbede",.4)),((k*37)%40)-20,0,-((k*13)%24)-1.5); w.scale.set(2.2,.25,.6); w.castShadow=false; g.userData.waves.push(w); }
+  const ship = new T.Group(); g.add(ship); g.userData.ship = ship;
+  const hullM = M("#7a4a26",.8), deckM = M("#c9a36b",.85), sailM = M("#fffaf0",.9);
+  // hull: a long box with a pointed bow
+  box(ship,3.6,.7,1.4,hullM,-.3,.25,0);
+  const bow = new T.Shape(); bow.moveTo(0,-.7); bow.lineTo(1.1,0); bow.lineTo(0,.7); bow.lineTo(0,-.7);
+  const bg = new T.ExtrudeGeometry(bow,{depth:.7,bevelEnabled:false}); bg.rotateX(-Math.PI/2); bg.translate(1.5,-.1,0);
+  add(ship,new T.Mesh(bg,hullM),0,0,0);
+  box(ship,3.6,.04,1.3,deckM,-.3,.61,0);
+  const bd = new T.Shape(); bd.moveTo(0,-.65); bd.lineTo(1.0,0); bd.lineTo(0,.65); bd.lineTo(0,-.65);
+  const dg2 = new T.ShapeGeometry(bd); dg2.rotateX(-Math.PI/2); add(ship,new T.Mesh(dg2,deckM),1.5,.615,0);
+  box(ship,3.7,.12,.06,M("#fffaf0",.8),-.3,.68,.7); box(ship,3.7,.12,.06,M("#fffaf0",.8),-.3,.68,-.7);
+  cyl(ship,.06,.08,3.6,M("#5a3a22",.8),-.3,2.4,0); cyl(ship,.05,.06,2.8,M("#5a3a22",.8),-1.7,2.0,0);
+  const sail = (x,y,w,h)=>{ const s = add(ship,new T.Mesh(new T.SphereGeometry(1,20,10,-Math.PI*.35,Math.PI*.7,Math.PI*.3,Math.PI*.4),sailM),x,y,0); s.scale.set(.25,h,w); s.rotation.y = Math.PI/2; s.material.side = T.DoubleSide; return s; };
+  sail(-.2,2.5,1.1,1.6); sail(-1.6,2.1,.9,1.3);
+  const fl = add(ship,new T.Mesh(new T.PlaneGeometry(.5,.3),M("#ff6b4a",.8)),-.05,4.1,0); fl.material.side = T.DoubleSide; g.userData.flag = fl;
+  // seagulls
+  g.userData.gulls = [0,1].map(k=>{ const gu = new T.Group(); g.add(gu);
+    [-1,1].forEach(s=>{ const w = new T.Mesh(new T.BoxGeometry(.35,.02,.1),M("#fffaf0",.8)); w.position.x = s*.17; w.rotation.z = s*.35; gu.add(w); }); return gu; });
+})();
 
 // ── overlays ──────────────────────────────────────────────────────
 const logo = "http://localhost:8765/ART/logo-3d.png?v=dog2", badge = "http://localhost:8765/ART/badge.png?v=dog2";
@@ -230,15 +262,16 @@ function check(text, a, top){
 }
 const stamp = (text, a, top) => '<div class="tag" style="top:'+(top||6.5)+'%;opacity:'+Math.min(1,a*3).toFixed(3)+';transform:translateX(-50%) scale('+(1.25-.25*clamp(a*2.5)).toFixed(3)+')">'+
   '<span class="stamp">'+text+'</span></div>';
-const SC = [ {name:"forest", d:2.6}, {name:"name", d:2.6}, {name:"burrow", d:2.6}, {name:"bark", d:2.3}, {name:"hearth", d:2.4}, {name:"today", d:2.9}, {name:"end", d:4.0} ];
+const SC = [ {name:"forest", d:2.6}, {name:"name", d:2.6}, {name:"burrow", d:2.6}, {name:"bark", d:2.3}, {name:"boar", d:2.6}, {name:"rabbit", d:2.4},
+  {name:"coats", d:2.8}, {name:"royal", d:2.6}, {name:"ship", d:2.5}, {name:"hearth", d:2.6}, {name:"end", d:4.0} ];
 const TOTAL = SC.reduce((a,s)=>a+s.d,0);
 const ease = t => t<.5 ? 4*t*t*t : 1-Math.pow(-2*t+2,3)/2;
 const clamp = (x,a=0,b=1) => Math.max(a,Math.min(b,x));
 const lerp = (a,b,t) => a+(b-a)*t;
 const portrait = H > W;
-const SET = {forest:"forest", name:"forest", burrow:"forest", bark:"forest", hearth:"hearth", today:"night", end:"none"};
+const SET = {forest:"forest", name:"forest", burrow:"forest", bark:"forest", boar:"forest", rabbit:"forest", coats:"forest", royal:"palace", ship:"sea", hearth:"hearth", end:"none"};
 let shown = "";
-function show(name){ if(shown===name) return; shown=name; Object.keys(sets).forEach(k=>sets[k].visible=(k===name)); D.dog.visible = name!=="none"; guy.visible = false; }
+function show(name){ if(shown===name) return; shown=name; Object.keys(sets).forEach(k=>sets[k].visible=(k===name)); D.dog.visible = name!=="none"; }
 function setDog(x,z,face){ D.dog.position.set(x,0,z); D.dog.rotation.set(0,face,0); }
 // the "old storybook" look: sepia, a vignette and a few film scratches that change every frame
 const old = v => { renderer.domElement.style.filter = v>0 ? 'sepia('+(.6*v)+') saturate('+(1+.15*v)+') contrast('+(1+.04*v)+')' : 'none'; };
@@ -258,7 +291,8 @@ function renderAt(t){
   D.dog.rotation.set(0,0,0); D.pup.rotation.set(0,0,0);
   let html = "", oldness = 0;
   const fo = sets.forest.userData, bg = fo.badger;
-  bg.visible = false;
+  bg.visible = false; fo.boar.visible = fo.rabbit.visible = false; crown.visible = false;
+  D.dog.scale.setScalar(1); DL.dog.visible = DW.dog.visible = false;
 
   if(s.name==="forest"){
     oldness = 1;
@@ -306,8 +340,76 @@ function renderAt(t){
     html = cap("that LOUD bark?<br>so hunters could<br>find them 🔊", a, portrait?2.4:2.1);
     [.45,.85,1.25,1.7].forEach((b,k)=>{ const v = clamp(1-Math.abs(lt-b-.08)/.2); if(v>0) html += '<div class="zz" style="left:'+(portrait?[24,38,18,32][k]:[26,38,20,34][k])+'%;top:'+(portrait?[36,31,34,29][k]:[40,33,37,31][k])+'%;font-size:'+((portrait?2.2:1.7)*(.8+.4*v)).toFixed(2)+'em;opacity:'+v.toFixed(2)+';transform:rotate('+(k%2?8:-8)+'deg)">WOOF!</div>'; });
   }
-  else if(s.name==="hearth"){
+  else if(s.name==="boar"){
+    oldness = 1;
+    // a pack of three, barking at a wild boar
+    const bo = fo.boar; bo.visible = true;
+    bo.position.set(lerp(.75,1.0,ease(clamp((lt-1.6)/.8))),0,.1); bo.rotation.y = -Math.PI/2;
+    bo.userData.head.rotation.set(Math.sin(lt*6)*.08, Math.sin(lt*2.4)*.25, 0);
+    DL.dog.visible = DW.dog.visible = true;
+    const pk = [[D,-1.5,-.1,0],[DW,-1.5,.72,.45],[DL,-1.5,-.72,-.45]];
+    pk.forEach(([X,x,z,f],k)=>{ X.dog.position.set(x,0,z); X.dog.rotation.set(0,Math.PI/2+f,0);
+      const b = Math.max(0,Math.sin(lt*9+k*2.1)); poseOf(X,lt+k,{wag:18, hop:b*.08, headX:-b*.3, tongue:b>.5}); });
+    camera.position.set(portrait?-4.9:-4.1,portrait?3.1:2.7,1.1); camera.fov=42; camera.updateProjectionMatrix(); camera.lookAt(.15,portrait?.2:.35,0);
+    html = cap("bigger ones hunted<br>in packs… even<br>wild boar! 🐗", a, portrait?2.4:2.0);
+  }
+  else if(s.name==="rabbit"){
+    oldness = 1;
+    // a smaller size, chasing a rabbit down the path
+    const ra = fo.rabbit; ra.visible = true;
+    const rx = lerp(-3.4,-.2,u);
+    ra.position.set(rx, Math.abs(Math.sin(lt*9))*.22, .25); ra.rotation.set(0,Math.PI/2,0);
+    D.dog.scale.setScalar(.72);
+    setDog(rx-1.3,.2,Math.PI/2);
+    dogPose(lt*1.3,{walk:1, wag:20, tongue:true, hop:Math.abs(Math.sin(lt*14))*.04});
+    camera.position.set(rx+.1,1.0,portrait?3.9:2.8); camera.fov=42; camera.updateProjectionMatrix(); camera.lookAt(rx-.6,.3,0);
+    html = cap("a smaller size was<br>bred to chase<br>rabbits 🐇", a, portrait?2.4:2.0);
+  }
+  else if(s.name==="coats"){
+    oldness = 1;
+    // three coats, side by side
+    DL.dog.visible = DW.dog.visible = true;
+    const row = [[D,-1.95,"smooth"],[DL,-1.2,"long-haired"],[DW,-.45,"wire-haired"]];
+    camera.position.set(-1.2,portrait?1.5:1.15,portrait?6.6:4.0); camera.fov=40; camera.updateProjectionMatrix(); camera.lookAt(-1.2,portrait?.25:.38,0);
+    camera.updateMatrixWorld();
+    html = cap("three coats", a, portrait?2.6:2.2, portrait?9:8);
+    row.forEach(([X,x,label],k)=>{
+      const on = clamp((lt-.45-k*.5)/.25);
+      X.dog.position.set(x,0,.2); X.dog.rotation.set(0,-.15+(k-1)*.12,0);
+      poseOf(X,lt+k,{wag:14, tongue:on>0, hop: on>0 && on<1 ? Math.sin(on*Math.PI)*.18 : 0, headY:(1-k)*.15});
+      const p = new T.Vector3(x,-.02,.75).project(camera);
+      html += '<div style="position:absolute;left:'+((p.x+1)*50).toFixed(1)+'%;top:'+((1-p.y)*50).toFixed(1)+'%;transform:translate(-50%,0) scale('+(.7+.3*on).toFixed(3)+');opacity:'+on.toFixed(3)+'">'+
+        '<span class="stamp" style="font-size:'+(portrait?1.05:.95)+'em;transform:rotate('+(k-1)*3+'deg)">'+label+'</span></div>';
+    });
+  }
+  else if(s.name==="royal"){
     oldness = .85;
+    hemi.intensity = .7; sun.intensity = .6; scene.background = col("#f3e6cc");
+    crown.visible = true;
+    setDog(0,-.4,.35);
+    dogPose(lt,{lie:true, wag:6, headX:-.05, headY:Math.sin(lt*1.6)*.2});
+    D.dog.position.y = .5;
+    camera.position.set(lerp(1.3,1.0,u),1.25,portrait?lerp(3.6,3.2,u):lerp(2.8,2.5,u)); camera.fov=42; camera.updateProjectionMatrix(); camera.lookAt(0,portrait?1.1:.95,-.8);
+    html = stamp("1800s", a) + cap("a royal favorite 👑<br>Queen Victoria<br>adored them", clamp((lt-.4)/.35), portrait?2.4:2.0, portrait?15:17);
+  }
+  else if(s.name==="ship"){
+    oldness = .7;
+    scene.background = col("#bfe3f2"); hemi.intensity = .8;
+    const sd = sets.sea.userData, sh = sd.ship;
+    sh.position.set(0, Math.sin(lt*2.2)*.06, 0); sh.rotation.set(Math.sin(lt*1.7)*.03, 0, Math.sin(lt*2.2+1)*.04);
+    sd.waves.forEach((w,k)=>{ w.position.y = Math.sin(lt*2+k)*.05 - .04; w.position.x = (((k*37)%40)-20 - lt*.6); });
+    sd.flag.rotation.y = Math.sin(lt*8)*.3;
+    sd.gulls.forEach((gu,k)=>{ gu.position.set(-1+k*1.4+lt*.5, 3.2+k*.5+Math.sin(lt*3+k)*.1, -1.5-k); gu.children.forEach((w,j)=>w.rotation.z = (j?-1:1)*(.35+Math.sin(lt*9+k)*.4)); });
+    sh.updateMatrixWorld(true);
+    const at = sh.localToWorld(new T.Vector3(1.55,.62,0));
+    D.dog.position.copy(at); D.dog.rotation.set(0,Math.PI/2,0); D.dog.rotation.z = sh.rotation.z; D.dog.rotation.x = sh.rotation.x;
+    dogPose(lt,{wag:16, tongue:true, headX:-.15});
+    D.ears.forEach((e,k)=>{ e.rotation.x = -.9 + Math.sin(lt*14+k)*.25; });
+    camera.position.set(4.2,1.7,portrait?4.8:3.6); camera.fov=42; camera.updateProjectionMatrix(); camera.lookAt(.9,portrait?1.5:1.25,0);
+    html = stamp("1880s", a) + cap("then they set sail<br>for America 🇺🇸", clamp((lt-.4)/.35), portrait?2.5:2.1, portrait?15:17);
+  }
+  else if(s.name==="hearth"){
+    oldness = .55;
     hemi.intensity = .55; sun.intensity = .35; scene.background = col("#f3dfc0");
     lamp.position.set(0,.6,-1.6); lamp.intensity = 2.2 + Math.sin(lt*17)*.3 + Math.sin(lt*29)*.2;
     sets.hearth.userData.fire.forEach((f,k)=>{ f.scale.set(1+Math.sin(lt*13+k)*.12, 1+Math.sin(lt*17+k*2)*.22, 1); });
@@ -315,32 +417,8 @@ function renderAt(t){
     dogPose(lt,{lie:true, wag:3, headX:.45});
     D.dog.position.y = .17; D.ears.forEach(e=>e.rotation.x = .35);
     camera.position.set(lerp(1.4,1.1,u),1.15,portrait?lerp(3.0,2.6,u):lerp(2.3,2.0,u)); camera.fov=44; camera.updateProjectionMatrix(); camera.lookAt(.15,.5,-1.1);
-    html = cap("then they swapped<br>badgers… for blankets", a, portrait?2.4:2.1);
+    html = cap("from badger hunter…<br>to best friend ❤️", a, portrait?2.5:2.1);
     const z = (lt*.7)%1; html += '<div class="zz" style="left:'+(portrait?60:58)+'%;top:'+(52-z*14)+'%;font-size:'+(portrait?2:1.5)+'em;opacity:'+(Math.sin(z*Math.PI)).toFixed(2)+'">z</div>';
-  }
-  else if(s.name==="today"){
-    // colour floods back: today, in Smithfield
-    oldness = 1 - ease(clamp(lt/.45));
-    hemi.intensity = .75; sun.intensity = .55; scene.background = col("#f3dfc0");
-    setDog(-.9,.75,1.35);
-    dogPose(lt,{wag:20, tongue:true, headX:-.3});
-    D.legs.forEach((h,k)=>h.rotation.x = Math.sin(lt*18 + k*1.7)*.6);
-    D.dog.rotation.z = Math.PI*.92 + Math.sin(lt*10)*.08; D.dog.position.y = .62;
-    camera.position.set(-.55,portrait?1.15:1.3,portrait?4.3:3.6); camera.fov=44; camera.updateProjectionMatrix(); camera.lookAt(-.8,portrait?.62:.95,.45);
-    guy.visible = true;
-    guy.position.set(-.95, 0, -.02); guy.rotation.y = .05; guy.scale.setScalar(.92);
-    const rub = Math.sin(lt*9);
-    guy.userData.torso.rotation.x = .38 + rub*.03;
-    guy.userData.head.rotation.set(.25, 0, Math.sin(lt*3)*.08);
-    guy.updateMatrixWorld(true);
-    const fa = D.dog.rotation.y, axis = new T.Vector3(Math.sin(fa), 0, Math.cos(fa));
-    const belly = new T.Vector3(D.dog.position.x, .5, D.dog.position.z).addScaledVector(axis, rub*.18);
-    poseArm(guy.userData.arms[0], guy.userData.torso.localToWorld(new T.Vector3(.27,.5,.05)), belly);
-    poseArm(guy.userData.arms[1], guy.userData.torso.localToWorld(new T.Vector3(-.27,.5,.05)), guy.localToWorld(new T.Vector3(-.16,.5,.32)));
-    html = stamp("SMITHFIELD, NC · TODAY", clamp((lt-.2)/.35), portrait?4:3);
-    html += cap("400 years later,<br>the job is…", clamp((lt-.35)/.35), portrait?2.3:1.9, portrait?11.5:13.5);
-    if(lt>1.35) html = stamp("SMITHFIELD, NC · TODAY", 1, portrait?4:3) + check("BELLY RUBS", clamp((lt-1.35)/.35), portrait?9.5:14);
-    html += '<div style="position:absolute;inset:0;background:#fffbe8;opacity:'+(clamp(1-lt/.4)*.7).toFixed(3)+'"></div>';
   }
   else {
     const e = ease(clamp(lt/.6)), Pp = portrait;
@@ -350,14 +428,13 @@ function renderAt(t){
       '<img src="'+badge+'" style="width:'+(Pp?42:22)+'%;margin:.3em 0;transform:scale('+(.8+.2*e)+') rotate('+((1-e)*-10)+'deg)">'+
       '<div class="sv" style="font-size:'+(Pp?1.05:.8)+'em"><span>House sitting</span><span>Drop-in visits</span><span>Dog walking</span></div>'+
       '<div class="cta" style="font-size:'+(Pp?1.6:1.1)+'em;margin-top:.5em">Book a free meet &amp; greet</div>'+
-      '<div style="font-family:Fredoka,sans-serif;font-weight:700;font-size:'+(Pp?1.45:1.0)+'em;margin-top:.35em">(814) 500-8393 · dillonspetcare.com</div>'+
-      '<div style="font-weight:800;font-size:'+(Pp?1.05:.8)+'em;color:#5b5270">Smithfield &amp; Johnston County, NC</div></div>';
+      '<div style="font-family:Fredoka,sans-serif;font-weight:700;font-size:'+(Pp?1.45:1.0)+'em;margin-top:.35em">(814) 500-8393 · dillonspetcare.com</div></div>';
     camera.position.set(0,1,6); camera.lookAt(0,1,0);
   }
   old(oldness);
   html = aged(t, oldness) + html;
   if(s.name!=="end") html += brand;
-  if(["name","burrow","bark","hearth"].includes(s.name)) html += '<div style="position:absolute;inset:0;background:#2b1a0c;opacity:'+(clamp(1-lt/.18)*.5).toFixed(3)+'"></div>';
+  if(s.name!=="forest" && s.name!=="end") html += '<div style="position:absolute;inset:0;background:#2b1a0c;opacity:'+(clamp(1-lt/.18)*.5).toFixed(3)+'"></div>';
   ov.innerHTML = html;
   renderer.render(scene, camera);
   return true;
