@@ -1,0 +1,16 @@
+const {chromium}=require('playwright'); const fs=require('fs');
+(async()=>{
+  const [dir,w,h,fps,part,parts]=[process.argv[2],+process.argv[3],+process.argv[4],+process.argv[5]||30,+process.argv[6]||0,+process.argv[7]||1];
+  fs.mkdirSync(dir,{recursive:true});
+  const b=await chromium.launch({args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
+  const p=await b.newPage({viewport:{width:w,height:h}});
+  p.on('pageerror',e=>console.log('ERR',e.message));
+  await p.goto(`http://localhost:8766/history.html?w=${w}&h=${h}`); await p.evaluate(()=>window.ready);
+  const total=await p.evaluate(()=>TOTAL), N=Math.round(total*fps);
+  for(let f=part; f<N; f+=parts){
+    await p.evaluate(t=>renderAt(t), f/fps);
+    await p.screenshot({path:`${dir}/f${String(f).padStart(5,'0')}.jpg`,type:'jpeg',quality:90});
+    if(f%120===part) console.log('frame',f,'/',N);
+  }
+  await b.close(); console.log('done',N);
+})();
