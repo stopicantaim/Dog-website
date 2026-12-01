@@ -25,6 +25,10 @@ Copy for posting is in [caption.md](caption.md).
 
 The picture is sepia at the start and slowly gets its colour back, reaching full colour "today".
 
+The dog is a 2D paper cut-out puppet (layered paper, white cut edges, paper grain and brass split-pin
+joints) standing in the 3D sets. It turns its paper face to the camera, flips to face the way it is
+going, and casts real shadows. It is drawn in code in `history.html` (`buildPaperShepherd`).
+
 ## Real pictures from history
 
 All public domain, from Wikimedia Commons, shown as taped-in cards for the last 1.5 s of a scene:

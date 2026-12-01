@@ -59,6 +59,167 @@ const sph = (g,r,m,x,y,z) => add(g,new T.Mesh(new T.SphereGeometry(r,24,18),m),x
 function arch(w,h){ const s=new T.Shape(), r=w/2; s.moveTo(-r,0); s.lineTo(r,0); s.lineTo(r,h-r); s.absarc(0,h-r,r,0,Math.PI,false); s.lineTo(-r,0); return s; }
 function tree(g,x,z,s=1){ cyl(g,.12*s,.16*s,1.2*s,MAT.trunk,x,.6*s,z); sph(g,.7*s,MAT.leaf,x,1.55*s,z); sph(g,.5*s,MAT.leaf2,x+.35*s,1.3*s,z+.2*s); }
 
+// A 2D paper-cutout German Shepherd: a puppet made of flat paper pieces, joined with brass split pins,
+// standing in the 3D world. It always turns its paper face to the camera and flips to face the way it is going.
+// Returns {dog, pup, rig, legs, tail, head, tongue, ears, collar, handleTop, acc:{rcoat,harness,rosette,bandana}, update(camera)}.
+(function(){
+const T = THREE;
+const PPU = 380;                          // canvas pixels per world unit
+const COL = {tan:"#d58c45", tanD:"#b8702f", cream:"#f4d4a0", black:"#2a2220", ear:"#e2a37e", pin:"#d9a93a"};
+// paper grain, shared by every piece
+const grain = (()=>{ const c = document.createElement("canvas"); c.width = c.height = 256; const x = c.getContext("2d");
+  const im = x.createImageData(256,256); let s = 7;
+  const rnd = ()=>{ s = (s*16807)%2147483647; return s/2147483647; };
+  for(let i=0;i<im.data.length;i+=4){ const v = 200 + rnd()*55; im.data[i]=im.data[i+1]=im.data[i+2]=v; im.data[i+3]=255; }
+  x.putImageData(im,0,0);
+  x.globalAlpha = .18; x.strokeStyle = "#8a7a60"; x.lineWidth = .7;
+  for(let k=0;k<140;k++){ const a = rnd()*Math.PI*2, l = 4+rnd()*14, px = rnd()*256, py = rnd()*256; x.beginPath(); x.moveTo(px,py); x.lineTo(px+Math.cos(a)*l, py+Math.sin(a)*l); x.stroke(); }
+  return c; })();
+
+// make one paper piece: draw(ctx) works in world units (x forward, y up); bbox [x0,y0,x1,y1]; pivot [px,py]
+function piece(bbox, pivot, draw, dark){
+  const [x0,y0,x1,y1] = bbox, w = Math.ceil((x1-x0)*PPU), h = Math.ceil((y1-y0)*PPU);
+  const c = document.createElement("canvas"); c.width = w; c.height = h; const g = c.getContext("2d");
+  g.setTransform(PPU,0,0,-PPU,-x0*PPU,y1*PPU);
+  const P = {
+    // the outer shape: a white cut edge with a soft shadow under it, then the coloured paper
+    base(path, color){ g.save(); g.shadowColor = "rgba(40,25,10,.35)"; g.shadowBlur = 7; g.shadowOffsetX = 3; g.shadowOffsetY = 4;
+      g.fillStyle = "#fffaf0"; g.strokeStyle = "#fffaf0"; g.lineWidth = .028; g.lineJoin = "round"; g.fill(path); g.stroke(path); g.restore();
+      g.fillStyle = color; g.fill(path); },
+    // a layered piece glued on top, kept inside the shape under it
+    layer(clip, path, color, sh){ g.save(); if(clip) g.clip(clip); g.shadowColor = "rgba(30,15,5,"+(sh==null?.3:sh)+")"; g.shadowBlur = 5; g.shadowOffsetX = 2; g.shadowOffsetY = 3;
+      g.fillStyle = color; g.fill(path); g.restore(); },
+    dot(x,y,r,color,sh){ const p = new Path2D(); p.ellipse(x,y,r,r,0,0,Math.PI*2); P.layer(null,p,color,sh==null?.25:sh); return p; },
+    ell(x,y,rx,ry,color,sh,rot){ const p = new Path2D(); p.ellipse(x,y,rx,ry,rot||0,0,Math.PI*2); P.layer(null,p,color,sh==null?.25:sh); return p; },
+    pin(x,y){ P.dot(x,y,.022,COL.pin,.35); const p = new Path2D(); p.ellipse(x-.006,y+.007,.007,.007,0,0,Math.PI*2); g.fillStyle = "rgba(255,255,230,.8)"; g.fill(p); },
+    g };
+  draw(P);
+  // remember the cut-out shape, add paper grain, then trim back to the shape
+  const keep = document.createElement("canvas"); keep.width = w; keep.height = h; keep.getContext("2d").drawImage(c,0,0);
+  g.setTransform(1,0,0,1,0,0); g.globalCompositeOperation = "multiply"; g.globalAlpha = .45;
+  g.fillStyle = g.createPattern(grain,"repeat"); g.fillRect(0,0,w,h);
+  if(dark){ g.globalAlpha = 1; g.fillStyle = "rgb(150,130,120)"; g.fillRect(0,0,w,h); }   // the far legs sit in shade
+  g.globalAlpha = 1; g.globalCompositeOperation = "destination-in"; g.drawImage(keep,0,0); g.globalCompositeOperation = "source-over";
+  const tex = new T.CanvasTexture(c); tex.encoding = T.sRGBEncoding; tex.anisotropy = 8;
+  const mat = new T.MeshStandardMaterial({map:tex, transparent:true, alphaTest:.4, side:T.DoubleSide, roughness:.95});
+  const m = new T.Mesh(new T.PlaneGeometry(x1-x0, y1-y0), mat);
+  m.position.set((x0+x1)/2 - pivot[0], (y0+y1)/2 - pivot[1], 0);
+  m.castShadow = true;
+  m.customDepthMaterial = new T.MeshDepthMaterial({depthPacking:T.RGBADepthPacking, map:tex, alphaTest:.4});
+  const holder = new T.Group(); holder.position.set(pivot[0], pivot[1], 0); holder.add(m);
+  return holder;
+}
+const path = s => new Path2D(s);
+
+// ── the shapes (dog faces +x, ground at y = 0) ──────────────────
+const BODY = path("M .6 1.2 C .66 1.06 .6 .9 .52 .78 C .47 .62 .38 .5 .22 .52 C .05 .55 -.12 .62 -.27 .62 C -.42 .62 -.56 .6 -.67 .7 C -.75 .8 -.72 .95 -.6 .98 C -.36 1.0 .05 1.04 .3 1.04 C .38 1.08 .42 1.2 .5 1.28 Z");
+const SADDLE = path("M .32 1.12 C .2 .92 -.12 .8 -.42 .82 C -.58 .84 -.7 .9 -.66 1.02 L -.3 1.1 Z");
+const CHEST = path("M .64 .98 C .6 .76 .46 .56 .22 .5 C .24 .7 .4 .86 .64 .98 Z");
+const BELLY = path("M .2 .48 C .02 .56 -.14 .6 -.3 .58 L -.3 .5 L .2 .45 Z");
+const HEAD = path("M .42 1.3 C .42 1.47 .6 1.52 .72 1.45 C .79 1.41 .85 1.35 .97 1.29 C 1.03 1.27 1.03 1.17 .96 1.16 C .87 1.12 .78 1.1 .7 1.1 C .55 1.1 .43 1.16 .42 1.3 Z");
+const MASK = path("M .73 1.46 C .8 1.38 .9 1.33 1.04 1.3 L 1.06 1.1 L .82 1.06 C .77 1.18 .75 1.32 .73 1.46 Z");
+const EARN = path("M .5 1.4 C .47 1.56 .46 1.7 .48 1.82 C .55 1.74 .64 1.6 .68 1.45 Z");
+const EARNI = path("M .52 1.42 C .51 1.55 .5 1.65 .51 1.73 C .56 1.65 .61 1.56 .64 1.46 Z");
+const EARF = path("M .42 1.36 C .37 1.5 .34 1.64 .34 1.76 C .42 1.68 .5 1.56 .55 1.42 Z");
+const FLEG = path("M .22 .84 C .2 .94 .4 .94 .4 .84 C .41 .74 .37 .6 .35 .45 L .34 .14 C .37 .12 .42 .1 .43 .045 C .43 -.005 .25 .0 .25 .06 L .25 .12 C .24 .42 .2 .68 .22 .84 Z"); const FLEG_OLD = path("M .21 .86 C .2 .68 .24 .42 .25 .12 L .25 .06 C .25 .0 .43 -.005 .43 .045 C .42 .1 .37 .12 .34 .14 L .35 .45 C .37 .6 .41 .74 .4 .86 Z");
+const HLEG = path("M -.6 .93 C -.36 .95 -.3 .72 -.34 .52 C -.38 .42 -.4 .32 -.38 .2 L -.37 .06 C -.37 .0 -.2 -.005 -.2 .045 C -.21 .1 -.26 .12 -.3 .14 L -.3 .16 L -.48 .2 C -.55 .3 -.58 .45 -.62 .6 C -.67 .74 -.69 .9 -.6 .93 Z");
+const TAIL = path("M -.58 .98 C -.74 .93 -.86 .74 -.86 .48 C -.86 .37 -.8 .31 -.75 .35 C -.76 .55 -.7 .76 -.56 .86 Z");
+const TAILD = path("M -.58 .98 C -.74 .93 -.86 .74 -.86 .48 L -.79 .5 C -.78 .7 -.7 .85 -.57 .9 Z");
+const TONGUE = path("M .84 1.15 C .84 1.06 .9 1.03 .93 1.07 C .94 1.1 .92 1.14 .9 1.15 Z");
+
+window.buildPaperShepherd = function(){
+  const dog = new T.Group(), pup = new T.Group(); dog.add(pup);
+  const card = new T.Group(); pup.add(card);            // turns to face the camera
+  const rig = new T.Group(); card.add(rig);             // sits, lies down
+  const Z = (o,z)=>{ o.position.z = z; rig.add(o); return o; };
+  const LEGF = [.3,.78], LEGH = [-.45,.82];
+  const leg = (shape,pv,dark,box)=>piece(box, pv, P=>{ P.base(shape, COL.tan); P.layer(shape, path("M -1 .13 L 1 .13 L 1 -.1 L -1 -.1 Z"), COL.cream, .15);
+      if(shape===HLEG) P.layer(shape, path("M -.6 .93 C -.42 .94 -.34 .85 -.33 .72 C -.45 .74 -.56 .8 -.6 .93 Z"), COL.tanD, .2);
+      P.pin(pv[0], pv[1]-.06); }, dark);
+  // far legs behind the body, near legs in front of it
+  const legs = [];
+  legs[1] = Z(leg(FLEG, LEGF, true, [.14,-.06,.5,.92]), -.03);
+  legs[2] = Z(leg(HLEG, LEGH, true, [-.78,-.06,-.14,1.02]), -.03);
+  legs[1].position.x -= .05; legs[2].position.x -= .06;
+  const tail = Z(piece([-.92,.26,-.5,1.04], [-.6,.92], P=>{ P.base(TAIL, COL.tanD); P.layer(TAIL, TAILD, COL.black, .2); }), -.02);
+  const body = Z(piece([-.8,.4,.72,1.34], [0,0], P=>{ P.base(BODY, COL.tan); P.layer(BODY, BELLY, COL.cream, .15); P.layer(BODY, SADDLE, COL.black); P.layer(BODY, CHEST, COL.cream, .2);
+    // coral collar and its gold tag
+    P.g.save(); P.g.clip(BODY); P.g.strokeStyle = "#ff6b4a"; P.g.lineWidth = .065; P.g.lineCap = "round"; P.g.shadowColor = "rgba(30,15,5,.3)"; P.g.shadowBlur = 4; P.g.shadowOffsetY = 3;
+    P.g.beginPath(); P.g.moveTo(.42,1.17); P.g.lineTo(.66,1.03); P.g.stroke(); P.g.restore(); P.dot(.6,.98,.032,"#f0c14b"); }), 0);
+  legs[0] = Z(leg(FLEG, LEGF, false, [.14,-.06,.5,.92]), .02);
+  legs[3] = Z(leg(HLEG, LEGH, false, [-.78,-.06,-.14,1.02]), .02);
+  // accessories, glued on as extra paper layers
+  const acc = {};
+  acc.rcoat = Z(piece([-.52,.62,.36,1.12], [0,0], P=>{ const c = path("M .3 1.06 C .15 1.08 -.25 1.06 -.46 1.02 L -.43 .7 C -.2 .66 .1 .66 .28 .7 Z"); P.base(c, "#efe8d8");
+    P.layer(c, path("M -.12 .96 L -.04 .96 L -.04 .91 L .01 .91 L .01 .83 L -.04 .83 L -.04 .76 L -.12 .76 L -.12 .83 L -.17 .83 L -.17 .91 L -.12 .91 Z"), "#d23a32", .15);
+    P.layer(null, path("M .5 1.12 L .53 1.1 L .46 .9 L .43 .92 Z"), "#8a8f80", .2); }), .03);
+  acc.harness = Z(piece([-.02,.5,.42,1.12], [0,0], P=>{ const s1 = path("M .3 1.08 L .37 1.07 L .4 .6 L .33 .6 Z"), s2 = path("M .06 1.07 L .13 1.07 L .14 .56 L .07 .56 Z");
+    P.base(s1,"#5a3a22"); P.base(s2,"#5a3a22"); P.layer(null, path("M .02 1.09 L .4 1.1 L .4 1.04 L .02 1.03 Z"), "#4a3020", .2); P.pin(.09,1.06); P.pin(.34,1.07); }), .03);
+  acc.rosette = Z(piece([.46,.62,.76,.98], [0,0], P=>{ for(let k=0;k<10;k++){ const a = k/10*Math.PI*2; P.dot(.6+Math.cos(a)*.065,.88+Math.sin(a)*.065,.04,"#3f6fb5",.15); }
+    P.base(path("M .56 .82 L .52 .66 L .57 .69 L .6 .64 L .61 .82 Z"), "#3f6fb5"); P.base(path("M .62 .82 L .66 .65 L .69 .7 L .72 .67 L .65 .82 Z"), "#3f6fb5");
+    P.dot(.6,.88,.05,"#ffc845",.2); P.dot(.6,.88,.028,"#fffaf0",.1); }), .05);
+  acc.bandana = Z(piece([.36,.76,.74,1.18], [0,0], P=>{ const b = path("M .42 1.15 L .68 1.0 C .64 .9 .56 .82 .5 .8 C .48 .9 .45 1.02 .42 1.15 Z"); P.base(b, "#ff6b4a");
+    [[.52,.96],[.58,.9],[.6,1.02]].forEach(([x,y])=>P.dot(x,y,.014,"#fffaf0",.05)); }), .04);
+  // head: far ear, head, mask, cheek, eye, nose, near ear
+  const head = Z(new T.Group(), .045); head.position.set(.55,1.18,.045);
+  const hp = piece([.28,.98,1.1,1.88], [.55,1.18], P=>{
+    P.base(EARF, COL.black); P.layer(EARF, path("M .43 1.4 C .4 1.52 .38 1.62 .39 1.7 C .44 1.63 .49 1.54 .52 1.44 Z"), "#5a4238", .1);
+    P.base(HEAD, COL.tan);
+    P.layer(HEAD, MASK, COL.black, .25);
+    P.layer(HEAD, path("M .44 1.2 C .5 1.12 .66 1.1 .76 1.14 C .7 1.2 .56 1.24 .44 1.2 Z"), COL.cream, .2);
+    P.layer(HEAD, path("M .5 1.44 C .56 1.5 .66 1.5 .73 1.45 C .66 1.43 .56 1.42 .5 1.44 Z"), COL.tanD, .15);
+    P.ell(.67,1.415,.022,.012,COL.cream,.15,-.3);                                            // eyebrow spot
+    P.ell(.675,1.33,.056,.064,"#fffaf0",.3);                                                  // eye
+    P.dot(.686,1.325,.043,"#6b3e1c",.2); P.dot(.69,1.322,.026,"#120d0c",.1);
+    P.dot(.702,1.345,.013,"#ffffff",0); P.dot(.676,1.304,.006,"#ffffff",0);
+    P.layer(HEAD, path("M .615 1.37 C .64 1.405 .71 1.41 .735 1.375 C .7 1.39 .65 1.39 .615 1.37 Z"), COL.black, .2);   // lid line
+    P.ell(.985,1.245,.058,.042,"#141012",.3,-.25); P.dot(.97,1.262,.012,"#8a8a96",0);        // nose
+    P.g.save(); P.g.strokeStyle = "#141012"; P.g.lineWidth = .012; P.g.lineCap = "round"; P.g.beginPath(); P.g.moveTo(.95,1.16); P.g.quadraticCurveTo(.88,1.13,.82,1.155); P.g.stroke(); P.g.restore();
+    P.base(EARN, COL.black); P.layer(EARN, EARNI, COL.ear, .15);
+  });
+  hp.position.set(0,0,0); head.add(hp);
+  const tongue = piece([.8,1.0,.98,1.18], [.55,1.18], P=>{ P.base(TONGUE, "#ef7d8d"); P.layer(TONGUE, path("M .885 1.14 L .89 1.07 L .895 1.14 Z"), "#d65f72", 0); });
+  tongue.position.set(0,0,-.005); head.add(tongue);
+  // handy points for leashes and the guide-dog handle
+  const collar = new T.Object3D(); collar.position.set(.6,1.02,.05); rig.add(collar);
+  const handleTop = new T.Object3D(); handleTop.position.set(.2,1.08,.05); rig.add(handleTop);
+  Object.values(acc).forEach(a=>a.visible = false);
+  dog.traverse(o=>{ if(o.isMesh) o.castShadow = true; });
+
+  const v = new T.Vector3(), cr = new T.Vector3(), q = new T.Quaternion();
+  function update(camera){
+    // turn the paper towards the camera, and flip it so the dog faces the way it is heading on screen
+    dog.updateMatrixWorld(true);
+    const dp = dog.getWorldPosition(new T.Vector3());
+    const dogYaw = new T.Euler().setFromQuaternion(dog.getWorldQuaternion(q), "YXZ").y;
+    const camYaw = Math.atan2(camera.position.x - dp.x, camera.position.z - dp.z);
+    const fw = new T.Vector3(Math.sin(dogYaw),0,Math.cos(dogYaw));
+    cr.set(1,0,0).applyQuaternion(camera.quaternion);
+    const side = fw.dot(cr);
+    card.rotation.set(0, camYaw - dogYaw, 0);
+    // flip like a paper puppet when it changes direction; never show it edge-on
+    card.scale.x = Math.abs(side) < .15 ? (side < 0 ? -1 : 1) : Math.max(-1, Math.min(1, side*5));
+  }
+  return {dog, pup, card, rig, legs, tail, head, tongue, ears:[], collar, handleTop, acc, update, paper:true};
+};
+
+window.posePaper = function(X,t,o){
+  o = o||{};
+  const w = o.walk||0, sp = o.speed||11, st = Math.sin(t*sp);
+  X.rig.position.set(0,0,0); X.rig.rotation.set(0,0,0); X.pup.position.set(0,0,0); X.pup.rotation.set(0,0,0);
+  const amp = (o.run?.75:.45)*w;
+  // pairs move together: near-front with far-hind, far-front with near-hind
+  X.legs.forEach((h,k)=>h.rotation.set(0,0,(k===0||k===2?st:-st)*amp));
+  X.pup.position.y = w*Math.abs(Math.cos(t*sp))*(o.run?.07:.035) + (o.hop||0);
+  if(o.run) X.rig.rotation.z = Math.sin(t*sp)*.05;
+  X.tail.rotation.set(0,0, (o.tailUp!=null ? -o.tailUp*.8 : .05) + Math.sin(t*(o.wag||10))*(o.wagAmt||.4)*.55);
+  X.head.rotation.set(0,0, -(o.headX||0) + (o.headZ||0)*.5);
+  X.tongue.visible = !!o.tongue;
+  if(o.sit){ const a = .48, px = -.5, py = .22; X.rig.rotation.z = a; X.rig.position.set(px - (px*Math.cos(a) - py*Math.sin(a)), py - (px*Math.sin(a) + py*Math.cos(a)), 0);
+    X.legs.forEach((h,k)=>h.rotation.z = k===0||k===1 ? -a : 1.25); X.head.rotation.z += -.4; X.tail.rotation.z = -.9; }
+  if(o.lie){ X.rig.position.y = -.5; X.legs.forEach((h,k)=>h.rotation.z = k<2 ? 1.5 : 1.35); X.tail.rotation.z = -1.2; X.head.rotation.z += .05; }
+};
+})();
 const lerp = (a,b,t) => a+(b-a)*t;
 // ── shared helpers ────────────────────────────────────────────────
 const UP = new T.Vector3(0,1,0);
@@ -118,7 +279,8 @@ function buildShepherd(opt){
   dog.traverse(o=>{ if(o.isMesh) o.castShadow = true; });
   return {dog,pup,legs,tail,head,tongue,ears,collar};
 }
-function poseS(X,t,o){
+const poseS = (X,t,o)=>posePaper(X,t,o);
+function poseS3D(X,t,o){
   o = o||{};
   const w = o.walk||0, sp = o.speed||11, st = Math.sin(t*sp);
   X.pup.position.set(0,0,0); X.pup.rotation.set(0,0,0);
@@ -132,7 +294,7 @@ function poseS(X,t,o){
   if(o.lie){ X.pup.position.y = -.47; X.legs.forEach((h,k)=>h.rotation.x = k<2 ? -1.45 : 1.35); X.tail.rotation.x = 1.1; }
   if(o.sit){ X.pup.rotation.x = -.5; X.pup.position.y = -.12; X.legs.forEach((h,k)=>h.rotation.x = k<2 ? .5 : -.95); X.tail.rotation.x = .9; X.head.rotation.x += .45; }
 }
-const S = buildShepherd(); scene.add(S.dog);
+const S = buildPaperShepherd(); scene.add(S.dog);
 
 // ── sheep ─────────────────────────────────────────────────────────
 function buildSheep(){
@@ -217,32 +379,8 @@ const MORRIS = person({coat:"#33384a", pants:"#33384a", hat:"fedora", hatc:"#4a4
 const FANS = [["#9e2b32","#3a3a44","#8a6a4c"],["#4f6b5a","#4a4038","#2b2340"],["#8a6a9e","#3a3a44","#c9a36b"],["#c9773a","#2f343c","#4a3123"]].map(([c,p,h])=>person({coat:c, pants:p, hair:h, long:true}));
 const leash = new T.Mesh(new T.CylinderGeometry(.012,.012,1,6),M("#5a3a22",.7)); leash.visible = false; scene.add(leash);
 const handle = new T.Mesh(new T.CylinderGeometry(.022,.022,1,8),M("#4a3020",.6)); handle.visible = false; scene.add(handle);
-// guide-dog harness on the dog
-const harness = new T.Group(); S.pup.add(harness); harness.visible = false;
-(function(){ const lm = M("#4a3020",.6);
-  const a = new T.Mesh(new T.TorusGeometry(.265,.028,8,28),lm); a.position.set(0,.78,.22); a.scale.set(1,1.02,1); a.rotation.y = 0; harness.add(a);
-  const b = new T.Mesh(new T.TorusGeometry(.27,.028,8,28),lm); b.position.set(0,.76,.05); harness.add(b);
-  [a,b].forEach(r=>r.rotation.set(0,0,0)); a.rotation.y = Math.PI/2; b.rotation.y = Math.PI/2;
-  const st = new T.Mesh(new T.BoxGeometry(.06,.03,.3),lm); st.position.set(0,1.04,.14); harness.add(st); })();
-// Red Cross coat + message tin for the war scene
-const rcoat = new T.Group(); S.pup.add(rcoat); rcoat.visible = false;
-(function(){
-  const tex = canvasTex(128,96,(x,w,h)=>{ x.fillStyle="#efe8d8"; x.fillRect(0,0,w,h); x.fillStyle="#d23a32"; x.fillRect(50,14,28,68); x.fillRect(30,34,68,28); });
-  const cm = new T.MeshStandardMaterial({map:tex, roughness:.9});
-  const blank = M("#efe8d8",.9);
-  const top = new T.Mesh(new T.BoxGeometry(.56,.04,.5),blank); top.position.set(0,1.0,-.02); rcoat.add(top);
-  [-1,1].forEach(s=>{ const sd = new T.Mesh(new T.PlaneGeometry(.5,.3),cm); sd.position.set(s*.285,.86,-.02); sd.rotation.y = s*Math.PI/2; rcoat.add(sd); });
-  const tin = new T.Mesh(new T.CylinderGeometry(.045,.045,.16,14),M("#8a8f80",.5,{metalness:.4})); tin.position.set(0,.84,.62); tin.rotation.z = Math.PI/2; rcoat.add(tin);
-})();
-// a blue prize rosette for Horand, and a coral bandana for today
-const rosette = new T.Group(); S.pup.add(rosette); rosette.visible = false;
-(function(){ const bl = M("#3f6fb5",.7), gd = M("#ffc845",.5);
-  for(let k=0;k<10;k++){ const p = new T.Mesh(new T.SphereGeometry(.05,10,8),bl); const a = k/10*Math.PI*2; p.position.set(Math.cos(a)*.07,Math.sin(a)*.07,0); p.scale.z = .3; rosette.add(p); }
-  const c = new T.Mesh(new T.CylinderGeometry(.045,.045,.03,16),gd); c.rotation.x = Math.PI/2; c.position.z = .02; rosette.add(c);
-  [-1,1].forEach(s=>{ const r = new T.Mesh(new T.BoxGeometry(.05,.16,.01),bl); r.position.set(s*.03,-.12,-.01); r.rotation.z = s*.25; rosette.add(r); });
-  rosette.position.set(.0,.86,.67); rosette.rotation.x = -.3; })();
-const bandana = new T.Group(); S.pup.add(bandana); bandana.visible = false;
-(function(){ const cm = M("#ff6b4a",.8); const tri = new T.Mesh(new T.ConeGeometry(.17,.26,3),cm); tri.rotation.set(Math.PI,0,0); tri.scale.z = .35; tri.position.set(0,.86,.64); tri.rotation.x = Math.PI+.35; bandana.add(tri); })();
+// the dog's paper accessories (Red Cross coat, guide harness, prize rosette, bandana)
+const {rcoat, harness, rosette, bandana} = S.acc;
 
 // ── sets ──────────────────────────────────────────────────────────
 const sets = {};
@@ -516,7 +654,7 @@ function renderAt(t){
     setDog(x,.5,Math.PI/2);
     poseS(S,lt,{walk:1, tongue:true, tailUp:-.25});
     sets.farm.userData.sheep.forEach((sh,k)=>{ const [hx,hz,hr] = sh.userData.home; sh.position.set(hx,0,hz); sh.rotation.y = hr; poseSheep(sh,lt+k,{graze:k%3!==0}); });
-    cam(x+.9,1.5,P?7.4:5.0, x+.55,.85,-.9);
+    cam(x+.6,1.5,P?7.4:5.0, x+.35,.85,-.9);
     html = stamp("GERMANY · 1800s", a) + cap("every farm needed<br>a good sheepdog 🐑", clamp((lt-.5)/.35), P?2.6:2.2, P?16:19);
   }
   else if(s.name==="show"){
@@ -541,7 +679,7 @@ function renderAt(t){
     rosette.visible = true;
     setDog(0,.3,Math.PI/2-.35);
     poseS(S,lt,{sit:true, wag:9, headY:Math.sin(lt*1.3)*.15-.1, headX:-.08, tongue:true});
-    cam(2.7,1.35,P?2.4:1.7, .1,1.0,.35);
+    cam(3.0,1.45,P?4.4:3.1, .25,1.05,.3);
     const c1 = clamp((lt-.15)/.3), st = clamp((lt-.75)/.25), c2 = clamp((lt-1.0)/.3), c3 = clamp((lt-1.55)/.3);
     const chip = (txt, v, extra) => '<div style="opacity:'+v.toFixed(3)+';transform:scale('+(.7+.3*v).toFixed(3)+');display:inline-block;margin:.12em;background:#fff7ea;border:.12em solid #2b2340;border-radius:.6em;padding:.12em .6em;box-shadow:.1em .1em 0 #2b2340;font-family:Fredoka,sans-serif;font-weight:700;position:relative'+(extra||'')+'">'+txt+'</div>';
     html = '<div class="tag" style="top:'+(P?5.5:3.5)+'%;font-size:'+(P?1.55:1.25)+'em">'+
@@ -571,9 +709,9 @@ function renderAt(t){
     walkP(COP,lt,1,7.5); COP.arms[0].rotation.set(-.4,0,-.12);
     setDog(x+.75,.62,Math.PI/2,.82);
     poseS(S,lt,{walk:1, tailUp:-.2, headY:-.15});
+    cam(x+.9,1.8,P?7.4:5.2, x+.7,1.3,-.2); S.update(camera);
     const hand = handOf(COP,0); S.dog.updateMatrixWorld(true); const cl = S.collar.getWorldPosition(new T.Vector3());
     leash.visible = true; link(leash, hand, cl);
-    cam(x+.9,1.8,P?7.4:5.2, x+.7,1.3,-.2);
     html = stamp("1900s", a) + cap("when farms changed,<br>they found new jobs…<br>police dogs! 👮", clamp((lt-.35)/.35), P?2.3:1.95, P?13.5:15.5);
   }
   else if(s.name==="war"){
@@ -654,18 +792,18 @@ function renderAt(t){
     walkP(MORRIS,lt,.8,6.5); MORRIS.g.position.y += .16; MORRIS.arms[1].rotation.set(-.45,0,.05);
     setDog(x-.55,-1.55,-Math.PI/2,.82); S.dog.position.y = .16;
     poseS(S,lt,{walk:1, speed:10, tailUp:-.1, headY:.1});
-    const hand = handOf(MORRIS,1); S.pup.updateMatrixWorld(true); const hp = S.pup.localToWorld(new T.Vector3(0,1.06,.12));
+    cam(x-.6,1.75,P?5.6:4.0, x-.55,1.3,-1.9); S.update(camera);
+    const hand = handOf(MORRIS,1); S.dog.updateMatrixWorld(true); const hp = S.handleTop.getWorldPosition(new T.Vector3());
     handle.visible = true; link(handle, hp, hand);
-    cam(x-.6,1.75,P?5.6:4.0, x-.55,1.3,-1.9);
     html = stamp("1928", a) + cap("Buddy became<br>America's first<br>guide dog 🦮", clamp((lt-.35)/.35), P?2.4:2.0, P?13.5:15.5);
   }
   else if(s.name==="today"){
     oldness = 0;
     scene.background = col("#dfe9f0"); hemi.intensity = .8; sun.intensity = .7;
     bandana.visible = true;
-    setDog(.1,-.25,.35);
+    setDog(-.2,-.25,1.15);
     poseS(S,lt,{lie:true, wag:14, wagAmt:.55, headX:.05, headY:Math.sin(lt*1.6)*.12, headZ:Math.sin(lt*1.1)*.1, tongue:true});
-    cam(lerp(1.5,1.1,u),1.45,P?lerp(4.9,4.5,u):lerp(3.5,3.2,u), .15,.62,-.4);
+    cam(lerp(1.3,.9,u),1.45,P?lerp(5.6,5.2,u):lerp(3.5,3.2,u), P?-.2:.15,.62,-.4);
     const c2 = clamp((lt-1.8)/.35);
     html = cap("today: police, rescue<br>&amp; service dogs 🦸", a*(1-c2), P?2.4:2.0, P?9:8) + cap("…and still<br>the best friend ❤️", c2, P?2.6:2.2, P?9:8);
   }
@@ -694,6 +832,7 @@ function renderAt(t){
   } else if(s.name!=="pasture" && s.name!=="end"){
     html += '<div style="position:absolute;inset:0;background:#2b1a0c;opacity:'+(clamp(1-lt/.18)*.5).toFixed(3)+'"></div>';
   }
+  S.update(camera);
   ov.innerHTML = html;
   renderer.render(scene, camera);
   return true;
