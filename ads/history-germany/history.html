@@ -101,11 +101,13 @@ function pine(g,x,z,s=1){ cyl(g,.1*s,.14*s,.9*s,MAT.trunk,x,.45*s,z);
   box(hc,.55,.85,.05,MAT.wood,0,.43,1.02);
   [-1,1].forEach(s=>{ const r = box(hc,1.95,.14,2.4,MAT.roof,s*.68,2.45,0); r.rotation.z = -s*.95; });
   box(hc,.3,.8,.3,MAT.stone,.7,2.8,-.3);
-  // the burrow: a grassy mound with a dark hole facing the path
-  const mound = add(g,new T.Mesh(new T.SphereGeometry(1.1,32,16,0,Math.PI*2,0,Math.PI/2),MAT.moss2),2.6,0,0); mound.scale.y = .6;
-  const hole = add(g,new T.Mesh(new T.CylinderGeometry(.31,.31,.08,28),new T.MeshBasicMaterial({color:col("#1a120c")})),1.62,.27,0);
-  hole.rotation.z = Math.PI/2; hole.castShadow = false;
-  [[1.45,.55],[1.5,-.6],[1.3,.75]].forEach(([x,z])=>{ const d = add(g,new T.Mesh(new T.SphereGeometry(.22,14,10),MAT.dirt),x,0,z); d.scale.y = .45; });
+  // the burrow: a dark hole in the forest floor with a rim of fresh earth and a dirt pile
+  const hole = new T.Group(); hole.position.set(1.7,0,0); g.add(hole); g.userData.hole = hole; hole.visible = false;
+  const pit = new T.Mesh(new T.CircleGeometry(.38,40),new T.MeshBasicMaterial({color:col("#1a120c")})); pit.rotation.x = -Math.PI/2; pit.position.y = .012; hole.add(pit);
+  const rim = new T.Mesh(new T.TorusGeometry(.42,.07,10,40),MAT.dirt); rim.rotation.x = -Math.PI/2; rim.scale.z = .6; rim.position.y = .01; rim.castShadow = rim.receiveShadow = true; hole.add(rim);
+  [[.62,-.35,.28],[.7,.2,.22],[.5,.5,.16],[.85,-.05,.18]].forEach(([x,z,r])=>{ const d = new T.Mesh(new T.SphereGeometry(r,14,10),MAT.dirt); d.scale.y = .45; d.position.set(x,0,z); d.castShadow = d.receiveShadow = true; hole.add(d); });
+  // clods of dirt that fly out while the pup digs
+  g.userData.dirt = []; for(let k=0;k<12;k++){ const c = add(g,new T.Mesh(new T.SphereGeometry(.035+.015*(k%3),8,6),MAT.dirt)); c.visible = false; g.userData.dirt.push(c); }
   // mushrooms + rocks
   [[-1.2,1.1],[.6,-1.2],[-4.2,-1.1],[3.4,1.4]].forEach(([x,z])=>{ cyl(g,.03,.04,.12,MAT.cream,x,.06,z); const c = add(g,new T.Mesh(new T.SphereGeometry(.09,14,8,0,Math.PI*2,0,Math.PI/2),MAT.coral),x,.11,z); });
   [[-2.5,1.3,.25],[4.2,-1.4,.35],[-6.3,-1.0,.3]].forEach(([x,z,r])=>{ const s = add(g,new T.Mesh(new T.DodecahedronGeometry(r),MAT.stone),x,r*.4,z); s.scale.y = .6; });
@@ -196,6 +198,15 @@ const crown = new T.Group(); D.head.add(crown); crown.position.set(0,.22,-.02); 
     const ei = new T.Mesh(new T.SphereGeometry(.03,8,6),pk); ei.scale.set(.5,3.2,.3); ei.position.set(s*.05,.48,.145); ei.rotation.set(-.35,0,-s*.15); rab.add(ei);
     const ey = new T.Mesh(new T.SphereGeometry(.018,8,6),blk); ey.position.set(s*.06,.33,.25); rab.add(ey); });
   const pt = new T.Mesh(new T.SphereGeometry(.07,10,8),wh); pt.position.set(0,.2,-.2); rab.add(pt);
+  rab.children.forEach(c=>c.position.y += .1);                 // lift the body up onto its legs
+  rab.userData.hind = [-1,1].map(s=>{ const hip = new T.Group(); hip.position.set(s*.1,.2,-.06); rab.add(hip);
+    const th = new T.Mesh(new T.SphereGeometry(.085,12,10),fur); th.scale.set(.75,1,1.25); th.position.set(0,-.03,0); th.castShadow = true; hip.add(th);
+    const ft = new T.Mesh(new T.SphereGeometry(.05,10,8),fur); ft.scale.set(.75,.45,2.3); ft.position.set(0,-.165,.05); ft.castShadow = true; hip.add(ft);
+    return hip; });
+  rab.userData.front = [-1,1].map(s=>{ const sh = new T.Group(); sh.position.set(s*.065,.19,.15); rab.add(sh);
+    const lg = new T.Mesh(new T.CylinderGeometry(.028,.024,.15,8),fur); lg.position.y = -.08; lg.castShadow = true; sh.add(lg);
+    const pw = new T.Mesh(new T.SphereGeometry(.032,8,6),wh); pw.scale.set(1,.6,1.4); pw.position.set(0,-.16,.015); sh.add(pw);
+    return sh; });
 })();
 
 // 1800s: a royal drawing room
@@ -291,7 +302,7 @@ function renderAt(t){
   D.dog.rotation.set(0,0,0); D.pup.rotation.set(0,0,0);
   let html = "", oldness = 0;
   const fo = sets.forest.userData, bg = fo.badger;
-  bg.visible = false; fo.boar.visible = fo.rabbit.visible = false; crown.visible = false;
+  bg.visible = false; fo.hole.visible = false; fo.dirt.forEach(c=>c.visible = false); fo.boar.visible = fo.rabbit.visible = false; crown.visible = false;
   D.dog.scale.setScalar(1); DL.dog.visible = DW.dog.visible = false;
 
   if(s.name==="forest"){
@@ -316,27 +327,36 @@ function renderAt(t){
   }
   else if(s.name==="burrow"){
     oldness = 1;
-    // trots up to the burrow and dives right in, tail and all… nearly
-    const go = clamp(lt/1.9);
-    const x = lerp(-.4,1.55,ease(go));
+    fo.hole.visible = true;
+    // trots up to the burrow, digs, then dives in head first until only the tail is showing
+    const go = clamp(lt/1.0), dig = clamp((lt-1.0)/.55), dive = ease(clamp((lt-1.5)/.8));
+    const x = lerp(-.4,.85,ease(go)) + .55*dive;
     setDog(x,0,Math.PI/2);
-    dogPose(lt,{walk: go<1 ? 1 : 0, wag: go<1 ? 12 : 26, headX: go>.6 ? .35 : 0});
-    camera.position.set(portrait?-.9:-.6,portrait?1.3:1.2,portrait?3.4:2.7); camera.fov=42; camera.updateProjectionMatrix(); camera.lookAt(1.2,.35,0);
+    dogPose(lt,{walk: go<1 ? 1 : 0, wag: lt>1 ? 28 : 12, headX: go>=1 ? .45 : 0});
+    if(go>=1) D.legs.forEach((h,k)=>{ h.rotation.x = k<2 ? -.5 + Math.sin(lt*30 + k*Math.PI)*.7 : (dive>0 ? Math.sin(lt*22+k)*.5 : 0); });
+    D.pup.rotation.x = .8*dive; D.dog.position.y = -.26*dive;
+    // dirt flies out behind as it digs
+    if(lt>1.0 && lt<2.3) fo.dirt.forEach((c,k)=>{ const ph = ((lt-1.0)*2.4 + k/12)%1;
+      c.visible = true; c.position.set(1.4 - ph*1.1 - (k%3)*.08, .08 + Math.sin(ph*Math.PI)*(.45+(k%4)*.08), ((k*7)%5-2)*.07); });
+    const lx = lerp(.5,portrait?1.5:1.35,ease(clamp(lt/1.2)));
+    camera.position.set(lx-.1,1.2,portrait?3.7:2.8); camera.fov=42; camera.updateProjectionMatrix(); camera.lookAt(lx,.22,0);
     html = cap("long &amp; low…<br>built to fit<br>down burrows", a, portrait?2.6:2.3);
   }
   else if(s.name==="bark"){
     oldness = 1;
     // backs out and barks; the badger peeks out, unimpressed
-    const back = ease(clamp(lt/.35));
-    setDog(lerp(1.55,.35,back),0,Math.PI/2);
+    fo.hole.visible = true;
+    const back = ease(clamp(lt/.4));
+    setDog(lerp(1.4,.55,back),0,Math.PI/2);
     const barkT = [.45,.85,1.25,1.7].map(b=>clamp(1-Math.abs(lt-b)/.12));
     const bk = Math.max(...barkT);
     dogPose(lt,{wag:20, headX: -bk*.35, hop: bk*.06});
     D.tongue.visible = bk>.2;
+    D.pup.rotation.x = .8*(1-back); D.dog.position.y = -.26*(1-back);
     bg.visible = true;
     const peek = ease(clamp((lt-.55)/.4)) - ease(clamp((lt-1.85)/.3));
-    bg.position.set(lerp(2.3,1.6,peek),.18,0); bg.rotation.y = -Math.PI/2; bg.userData.head.rotation.set(0,Math.sin(lt*3)*.15,0);
-    camera.position.set(.2,1.0,portrait?3.7:2.9); camera.fov=42; camera.updateProjectionMatrix(); camera.lookAt(1.15,.38,0);
+    bg.position.set(1.74,lerp(-.7,-.08,peek),0); bg.rotation.order = 'YXZ'; bg.rotation.set(-1.0,-Math.PI/2,0); bg.userData.head.rotation.set(0,Math.sin(lt*3)*.15,0);
+    camera.position.set(1.0,1.15,portrait?3.6:2.8); camera.fov=42; camera.updateProjectionMatrix(); camera.lookAt(1.15,.25,0);
     html = cap("that LOUD bark?<br>so hunters could<br>find them 🔊", a, portrait?2.4:2.1);
     [.45,.85,1.25,1.7].forEach((b,k)=>{ const v = clamp(1-Math.abs(lt-b-.08)/.2); if(v>0) html += '<div class="zz" style="left:'+(portrait?[24,38,18,32][k]:[26,38,20,34][k])+'%;top:'+(portrait?[36,31,34,29][k]:[40,33,37,31][k])+'%;font-size:'+((portrait?2.2:1.7)*(.8+.4*v)).toFixed(2)+'em;opacity:'+v.toFixed(2)+';transform:rotate('+(k%2?8:-8)+'deg)">WOOF!</div>'; });
   }
@@ -358,11 +378,15 @@ function renderAt(t){
     // a smaller size, chasing a rabbit down the path
     const ra = fo.rabbit; ra.visible = true;
     const rx = lerp(-3.4,-.2,u);
-    ra.position.set(rx, Math.abs(Math.sin(lt*9))*.22, .25); ra.rotation.set(0,Math.PI/2,0);
+    const hp = Math.abs(Math.sin(lt*9));
+    ra.position.set(rx, hp*.22, .25); ra.rotation.set(0,Math.PI/2,-0);
+    ra.userData.hind.forEach(h=>h.rotation.x = -hp*.9);            // kick back in the air
+    ra.userData.front.forEach(f=>f.rotation.x = .2 + hp*.7);       // reach forward
+    ra.rotation.x = 0; ra.children[0].parent.rotation.z = 0;
     D.dog.scale.setScalar(.72);
     setDog(rx-1.3,.2,Math.PI/2);
     dogPose(lt*1.3,{walk:1, wag:20, tongue:true, hop:Math.abs(Math.sin(lt*14))*.04});
-    camera.position.set(rx+.1,1.0,portrait?3.9:2.8); camera.fov=42; camera.updateProjectionMatrix(); camera.lookAt(rx-.6,.3,0);
+    camera.position.set(rx-.1,1.0,portrait?4.3:2.9); camera.fov=42; camera.updateProjectionMatrix(); camera.lookAt(rx-.45,.3,0);
     html = cap("a smaller size was<br>bred to chase<br>rabbits 🐇", a, portrait?2.4:2.0);
   }
   else if(s.name==="coats"){

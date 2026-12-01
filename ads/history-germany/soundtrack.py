@@ -148,9 +148,12 @@ for tt, f0, f1 in [(1.0,3200,4200),(1.12,3300,4400),(1.9,2800,3600),(2.05,2900,3
 place(bell(freq('E6'), .6), 2.75, .14); place(bell(freq('G6'), .6), 3.4, .14)
 for j, n in enumerate(['G5','B5','D6']): place(bell(freq(n), 1.0), 4.05 + j*.07, .12)
 # burrow: pitter-patter, then digging and a slide-whistle dive
-for k2 in range(10): place(noise_burst(.02, lo=4, decay=.006), 5.3 + k2*.17, .1, pan=-.2)
-for k2 in range(6): place(noise_burst(.09, lo=12, decay=.03), 6.75 + k2*.12, .16, pan=.15)
-place(sweep(1400, 350, .55), 6.9, .06)
+for k2 in range(6): place(noise_burst(.02, lo=4, decay=.006), 5.25 + k2*.16, .1, pan=-.2)
+for k2 in range(9): place(noise_burst(.07, lo=12, decay=.025), 6.2 + k2*.1, .16, pan=.15)
+place(sweep(1400, 350, .6), 6.75, .06)
+for k2 in range(5): place(noise_burst(.05, lo=20, decay=.03), 7.0 + k2*.13, .1)
+# a little 'pop' as the pup wriggles back out of the hole
+place(sweep(500, 1100, .09), 8.05, .12)
 # bark scene: WOOF x4, and a grumpy badger "hmph"
 for tt, f0 in [(8.25,540),(8.65,500),(9.05,560),(9.5,480)]: place(bark(f0), tt, .45, pan=-.1)
 place(sweep(220, 150, .35, 'square')*np.exp(-np.arange(int(SR*.35))/SR/.2), 8.8, .05, pan=.3)

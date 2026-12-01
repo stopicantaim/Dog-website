@@ -9,7 +9,8 @@ old sepia storybook look that warms up as the centuries pass.
 
 Shots: "GERMANY · 1600s" / "a tiny dog with a BIG job" (pine forest, half-timbered cottage) ·
 "Dachs = badger, Hund = dog → Dachshund = 'badger dog'" · "long & low… built to fit down
-burrows" · "that LOUD bark? so hunters could find them 🔊" (a badger peeks out) · "bigger ones
+burrows" (digs, dirt flying, then dives head-first into a hole) · "that LOUD bark? so hunters
+could find them 🔊" (wriggles back out; a badger pops up out of the hole) · "bigger ones
 hunted in packs… even wild boar! 🐗" · "a smaller size was bred to chase rabbits 🐇" ·
 "three coats": smooth, long-haired, wire-haired · "1800s" / "a royal favorite 👑 Queen Victoria
 adored them" (crown, velvet cushion) · "1880s" / "then they set sail for America 🇺🇸" ·
