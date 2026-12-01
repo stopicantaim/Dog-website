@@ -274,13 +274,13 @@ function check(text, a, top){
 const stamp = (text, a, top) => '<div class="tag" style="top:'+(top||6.5)+'%;opacity:'+Math.min(1,a*3).toFixed(3)+';transform:translateX(-50%) scale('+(1.25-.25*clamp(a*2.5)).toFixed(3)+')">'+
   '<span class="stamp">'+text+'</span></div>';
 const SC = [ {name:"forest", d:2.6}, {name:"name", d:2.6}, {name:"burrow", d:2.6}, {name:"bark", d:2.3}, {name:"boar", d:2.6}, {name:"rabbit", d:2.4},
-  {name:"coats", d:2.8}, {name:"royal", d:2.6}, {name:"ship", d:2.5}, {name:"hearth", d:2.6}, {name:"end", d:4.0} ];
+  {name:"coats", d:2.8}, {name:"royal", d:2.6}, {name:"map", d:2.6}, {name:"ship", d:2.5}, {name:"hearth", d:2.6}, {name:"end", d:4.0} ];
 const TOTAL = SC.reduce((a,s)=>a+s.d,0);
 const ease = t => t<.5 ? 4*t*t*t : 1-Math.pow(-2*t+2,3)/2;
 const clamp = (x,a=0,b=1) => Math.max(a,Math.min(b,x));
 const lerp = (a,b,t) => a+(b-a)*t;
 const portrait = H > W;
-const SET = {forest:"forest", name:"forest", burrow:"forest", bark:"forest", boar:"forest", rabbit:"forest", coats:"forest", royal:"palace", ship:"sea", hearth:"hearth", end:"none"};
+const SET = {forest:"forest", name:"forest", burrow:"forest", bark:"forest", boar:"forest", rabbit:"forest", coats:"forest", royal:"palace", map:"none", ship:"sea", hearth:"hearth", end:"none"};
 let shown = "";
 function show(name){ if(shown===name) return; shown=name; Object.keys(sets).forEach(k=>sets[k].visible=(k===name)); D.dog.visible = name!=="none"; }
 function setDog(x,z,face){ D.dog.position.set(x,0,z); D.dog.rotation.set(0,face,0); }
@@ -416,6 +416,37 @@ function renderAt(t){
     camera.position.set(lerp(1.3,1.0,u),1.25,portrait?lerp(3.6,3.2,u):lerp(2.8,2.5,u)); camera.fov=42; camera.updateProjectionMatrix(); camera.lookAt(0,portrait?1.1:.95,-.8);
     html = stamp("1800s", a) + cap("a royal favorite 👑<br>Queen Victoria<br>adored them", clamp((lt-.4)/.35), portrait?2.4:2.0, portrait?15:17);
   }
+  else if(s.name==="map"){
+    oldness = .8;
+    // an old storybook map: a dotted route draws itself from Germany across the Atlantic to America
+    const p = ease(clamp((lt-.35)/1.9));
+    const P0=[790,372], C=[565,150], P1=[348,440];
+    const at = q => [(1-q)*(1-q)*P0[0]+2*(1-q)*q*C[0]+q*q*P1[0], (1-q)*(1-q)*P0[1]+2*(1-q)*q*C[1]+q*q*P1[1]];
+    let dots = ""; for(let k=0;k<=46;k++){ const q = k/46; if(q>p) break; const [x,y] = at(q); dots += '<circle cx="'+x.toFixed(1)+'" cy="'+y.toFixed(1)+'" r="5" fill="#8a3b2a"/>'; }
+    const [sx,sy] = at(Math.max(p,.001)), bob = Math.sin(lt*6)*5;
+    const waves = [[470,560],[560,640],[430,700],[600,470],[500,820],[650,760],[140,880],[860,700]].map(([x,y])=>'<path d="M'+x+','+y+' q15,-12 30,0 t30,0" stroke="#7a9cae" stroke-width="5" fill="none" stroke-linecap="round" opacity=".7"/>').join("");
+    const arrive = clamp((lt-2.15)/.25);
+    const svg = '<svg viewBox="0 0 1000 1000" style="position:absolute;left:'+(portrait?0:14)+'%;top:'+(portrait?27:24)+'%;width:'+(portrait?100:72)+'%;height:auto">'+
+      '<rect x="20" y="120" width="960" height="800" rx="30" fill="#c9dde3" opacity=".55"/>'+ waves +
+      '<path d="M40,250 C120,200 260,210 330,260 C380,300 362,362 400,420 C420,470 380,520 330,560 C300,600 320,680 290,760 C260,820 200,800 190,740 C170,660 120,620 80,560 C40,500 20,380 40,250 Z" fill="#d8c08e" stroke="#7a5a32" stroke-width="5"/>'+
+      '<path d="M700,250 C760,220 860,230 930,260 C970,300 960,380 940,450 C920,520 860,560 800,580 C760,590 720,560 700,520 C680,480 650,470 640,430 C630,380 660,300 700,250 Z" fill="#d8c08e" stroke="#7a5a32" stroke-width="5"/>'+
+      '<path d="M615,300 C640,290 655,320 650,350 C645,385 620,395 605,375 C595,350 600,310 615,300 Z" fill="#d8c08e" stroke="#7a5a32" stroke-width="4"/>'+
+      '<g transform="translate(870,820)"><circle r="55" fill="none" stroke="#7a5a32" stroke-width="4"/><path d="M0,-70 L12,0 L0,70 L-12,0 Z" fill="#8a3b2a"/><path d="M-70,0 L0,10 L70,0 L0,-10 Z" fill="#7a5a32"/>'+
+        '<text y="-80" text-anchor="middle" font-family="Fredoka" font-weight="700" font-size="36" fill="#7a5a32">N</text></g>'+
+      '<text x="800" y="450" text-anchor="middle" font-family="Fredoka" font-weight="700" font-size="44" letter-spacing="4" fill="#5a3a22">GERMANY</text>'+
+      '<text x="205" y="520" text-anchor="middle" font-family="Fredoka" font-weight="700" font-size="44" letter-spacing="4" fill="#5a3a22">AMERICA</text>'+
+      '<text x="520" y="610" text-anchor="middle" font-family="Caveat" font-weight="700" font-size="46" fill="#4d6f80">Atlantic Ocean</text>'+
+      '<circle cx="790" cy="372" r="12" fill="#8a3b2a"/>'+
+      '<circle cx="348" cy="440" r="'+(10+arrive*6).toFixed(1)+'" fill="#ff6b4a" stroke="#8a3b2a" stroke-width="4" opacity="'+(.3+.7*arrive).toFixed(2)+'"/>'+
+      dots +
+      '<g transform="translate('+sx.toFixed(1)+','+(sy-14+bob).toFixed(1)+') rotate('+(Math.sin(lt*4)*6).toFixed(1)+')">'+
+        '<image href="'+logo+'" x="-38" y="-118" width="76" height="76"/>'+
+        '<text x="0" y="0" text-anchor="middle" font-size="80">⛵</text></g>'+
+      '</svg>';
+    html = '<div style="position:absolute;inset:0;background:#f1e2c0"></div>' +
+      '<div style="position:absolute;inset:0;background:radial-gradient(ellipse at center, rgba(0,0,0,0) 55%, rgba(110,70,25,.35) 100%)"></div>' + svg +
+      stamp("1880s", a, portrait?6.5:3.5) + cap("then they set sail<br>for America 🇺🇸", clamp((lt-.3)/.35), portrait?2.5:2.0, portrait?15:12.5);
+  }
   else if(s.name==="ship"){
     oldness = .7;
     scene.background = col("#bfe3f2"); hemi.intensity = .8;
@@ -429,8 +460,8 @@ function renderAt(t){
     D.dog.position.copy(at); D.dog.rotation.set(0,Math.PI/2,0); D.dog.rotation.z = sh.rotation.z; D.dog.rotation.x = sh.rotation.x;
     dogPose(lt,{wag:16, tongue:true, headX:-.15});
     D.ears.forEach((e,k)=>{ e.rotation.x = -.9 + Math.sin(lt*14+k)*.25; });
-    camera.position.set(4.2,1.7,portrait?4.8:3.6); camera.fov=42; camera.updateProjectionMatrix(); camera.lookAt(.9,portrait?1.5:1.25,0);
-    html = stamp("1880s", a) + cap("then they set sail<br>for America 🇺🇸", clamp((lt-.4)/.35), portrait?2.5:2.1, portrait?15:17);
+    camera.position.set(4.2,1.7,portrait?4.8:3.6); camera.fov=42; camera.updateProjectionMatrix(); camera.lookAt(portrait?1.35:.95,portrait?1.5:1.25,0);
+    html = cap("all the way across<br>the Atlantic 🌊", a, portrait?2.5:2.1, portrait?9:9);
   }
   else if(s.name==="hearth"){
     oldness = .55;
@@ -458,7 +489,14 @@ function renderAt(t){
   old(oldness);
   html = aged(t, oldness) + html;
   if(s.name!=="end") html += brand;
-  if(s.name!=="forest" && s.name!=="end") html += '<div style="position:absolute;inset:0;background:#2b1a0c;opacity:'+(clamp(1-lt/.18)*.5).toFixed(3)+'"></div>';
+  const soft = ["royal","map","ship","hearth"].includes(s.name);
+  if(s.name!=="forest" && s.name!=="end" && !soft) html += '<div style="position:absolute;inset:0;background:#2b1a0c;opacity:'+(clamp(1-lt/.18)*.5).toFixed(3)+'"></div>';
+  if(soft){
+    const fin = s.name==="royal" ? .7*clamp(1-lt/.3) : clamp(1-lt/.35);
+    const fout = s.name==="hearth" ? 0 : clamp((lt-(s.d-.3))/.3);
+    const v = Math.max(fin, fout);
+    if(v>0) html += '<div style="position:absolute;inset:0;background:#f1e2c0;opacity:'+v.toFixed(3)+'"></div>';
+  }
   ov.innerHTML = html;
   renderer.render(scene, camera);
   return true;

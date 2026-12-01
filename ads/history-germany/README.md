@@ -1,6 +1,6 @@
 # "From badger hunter to belly rubs" 3D history ad
 
-30-second storybook ad telling the real history of the dachshund (Dillon's mascot), in an
+32-second storybook ad telling the real history of the dachshund (Dillon's mascot), in an
 old sepia storybook look that warms up as the centuries pass.
 
 - `dillons-badger-dog-history-vertical.mp4`: 1080×1920, for Reels, Stories, TikTok, YouTube Shorts
@@ -13,7 +13,9 @@ burrows" (digs, dirt flying, then dives head-first into a hole) · "that LOUD ba
 could find them 🔊" (wriggles back out; a badger pops up out of the hole) · "bigger ones
 hunted in packs… even wild boar! 🐗" · "a smaller size was bred to chase rabbits 🐇" ·
 "three coats": smooth, long-haired, wire-haired · "1800s" / "a royal favorite 👑 Queen Victoria
-adored them" (crown, velvet cushion) · "1880s" / "then they set sail for America 🇺🇸" ·
+adored them" (crown, velvet cushion) · "1880s" / "then they set sail for America 🇺🇸" (an old map: a dotted route draws itself from
+Germany across the Atlantic, with the pup riding a little sailboat) · "all the way across the
+Atlantic 🌊" (the pup at the bow of a sailing ship) ·
 "from badger hunter… to best friend ❤️" (asleep by the fire, cuckoo clock) · end card: "400
 years of being a very good dog… They've earned a great sitter."
 
@@ -25,9 +27,12 @@ wire-haired). Queen Victoria kept dachshunds, which made them popular in the 180
 reached America in the 1870s–80s (the American Kennel Club recognised the breed in 1885).
 
 The soundtrack (hunting horn, oom-pah polka, birds, digging, cartoon woofs, a grunting boar,
-rabbit boings, a royal fanfare and minuet, waves, gulls and a ship's bell, a music box, fire
+rabbit boings, a royal fanfare and minuet, a sea waltz over the map, waves, gulls and a ship's bell, a music box, fire
 crackle and a cuckoo clock, then a polka reprise) is made
 entirely in code by `soundtrack.py`: original and free to use in paid ads. Mixed to -18 LUFS.
 
 Re-render like `../home-alone/`: serve the site on 8765 and this folder on 8766,
 `node render.js frames 1080 1920 30`, then add the sound with ffmpeg.
+
+From the 1800s on, scenes fade through old-paper colour like turning a storybook page,
+instead of hard cuts.
