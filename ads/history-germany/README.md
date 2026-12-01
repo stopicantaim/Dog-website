@@ -36,3 +36,7 @@ Re-render like `../home-alone/`: serve the site on 8765 and this folder on 8766,
 
 From the 1800s on, scenes fade through old-paper colour like turning a storybook page,
 instead of hard cuts.
+
+The map uses real coastlines from Natural Earth (public domain), turned into SVG by
+`map/mkmap.py` (`npm pack world-atlas@2.0.2`, then `python3 map/mkmap.py package/countries-50m.json mapdata.js`).
+The route runs from Hamburg, where many emigrant ships left from, to New York.
