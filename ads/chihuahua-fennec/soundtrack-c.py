@@ -191,11 +191,19 @@ def stabs(t0, t1, g=.07):
         t += S*2; k += 1
 
 # arrangement (voice lines in brackets)
-# the intro: a whoosh as it falls, a SLAM into the sand at 0.25 s where the beat drops in, a yelp as it leaps off the hot sand
-place(sweep(1800, 300, .25)*np.linspace(.3,1,int(SR*.25)), 0.0, .12); place(whoosh(.25), 0.0, .3)
-place(impact(), 0.25, .55); place(b808(D('D1'), 1.1, glide=.8), 0.25, .5); place(noise_burst(.4, lo=20, decay=.12), 0.25, .35)
-place(bark(950)*np.linspace(1,.6,int(SR*.16)), 0.5, .2); place(bark(1050), 0.68, .12)
-bars(0.25, 5.4, 3); hook(0.25, 5.4)                           # [What if… / paws burn] — full energy straight after the slam
+# the intro: a toy cargo plane drones overhead, a hatch clunks open, a falling whistle, then a SLAM into the sand at 1.45 s where the beat drops in
+def prop_drone(d):
+    t = np.arange(int(SR*d))/SR; f = 95*(1 + .03*np.sin(2*np.pi*.7*t))
+    ph = 2*np.pi*np.cumsum(f)/SR; s = np.tanh(1.8*(np.sin(ph) + .5*np.sin(2*ph) + .3*np.sin(3*ph)))*(1 + .35*np.sin(2*np.pi*31*t))
+    return s*np.minimum(1, t/.15)*np.minimum(1, (d-t)/.5)
+place(prop_drone(1.6), 0.0, .16, pan=-.4); place(prop_drone(1.2)*.6, .35, .08, pan=.4)
+for k in range(8): place(hat(.02), .05 + k*S*2, .05, pan=.3)                    # a light tick under the plane
+place(noise_burst(.08, lo=3, decay=.03), .55, .3); place(sweep(300, 120, .12, 'square')*.4, .56, .1)   # hatch clunk
+place(sweep(2200, 500, .7), .75, .07); place(whoosh(.7), .75, .25)            # falling whistle
+SL = 1.45
+place(impact(), SL, .55); place(b808(D('D1'), 1.1, glide=.8), SL, .5); place(noise_burst(.4, lo=20, decay=.12), SL, .35)
+place(bark(950)*np.linspace(1,.6,int(SR*.16)), SL+.25, .2); place(bark(1050), SL+.43, .12)
+bars(SL, 5.4, 3); hook(SL, 5.4)                             # full energy straight after the slam
 place(impact(), 5.45, .35); bars(5.45, 8.4, 3); hook(5.45, 8.4, .1); stabs(5.45, 8.4)   # [So fur grows… snow boots] — drop
 bars(8.5, 9.9, 1, 'D#1'); place(riser(.35), 9.9, .14)         # [But now it's overheating] — tension
 place(impact(), 10.25, .35); bars(10.25, 13.95, 3); hook(10.25, 13.95, .11); stabs(10.25, 13.95)   # [ears HUGE… radiators] — drop
@@ -208,8 +216,8 @@ place(impact(), 19.85, .4); bars(19.85, 23.1, 3); hook(19.85, 23.1, .12); stabs(
 place(impact(), 23.05, .3); place(b808(D('D1'), .9), 23.05, .4)
 
 # sound effects (quieter, under the beat)
-place(sizzle(5.0), 0.3, .05, pan=-.2)
-for j in range(17): place(chirp(900, 1300, .05), 1.1 + j*.25, .025, pan=(-1)**j*.3)
+place(sizzle(3.9), 1.5, .05, pan=-.2)
+for j in range(12): place(chirp(900, 1300, .05), 2.3 + j*.25, .025, pan=(-1)**j*.3)
 shimmer(5.55); ding(6.25)
 shimmer(10.25); ding(12.3)
 place(whoosh(.35), 13.95, .2); place(growl(), 14.35, .26, pan=.4)
@@ -222,7 +230,7 @@ mix = np.stack([L, R], 1)
 mix[:int(SR*.01)] *= np.linspace(0,1,int(SR*.01))[:,None]
 mix[-int(SR*.4):] *= np.linspace(1,0,int(SR*.4))[:,None]
 mix = np.tanh(mix/np.max(np.abs(mix))*1.4)/np.tanh(1.4)*0.89      # a little glue
-out = sys.argv[1] if len(sys.argv) > 1 else "fennec_c2.wav"
+out = sys.argv[1] if len(sys.argv) > 1 else "fennec_c3.wav"
 with wave.open(out,'wb') as wv:
     wv.setnchannels(2); wv.setsampwidth(2); wv.setframerate(SR); wv.writeframes((mix*32767).astype('<i2').tobytes())
 print("wrote", out)

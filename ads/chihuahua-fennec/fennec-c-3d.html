@@ -293,6 +293,27 @@ function pose3D(){
 card.visible = false;
 drawDog = function(){ pose3D(); };
 
+
+// ── the cargo plane it gets dropped from (toy-like, low-poly) ──
+const cargo = new T.Group(); scene.add(cargo);
+{ const bodyM = M3("#f4ead6",.6), redM = M3("#d8402e",.55), darkM = M3("#2b2340",.5), glassM = M3("#8fd3f4",.2,{metalness:.2});
+  const fus = new T.Mesh(new T.CylinderGeometry(.34,.28,2.6,24), bodyM); fus.rotation.z = Math.PI/2; fus.castShadow = true; cargo.add(fus);
+  const nose = new T.Mesh(new T.SphereGeometry(.34,24,16), bodyM); nose.scale.set(.8,1,1); nose.position.x = 1.3; cargo.add(nose);
+  const tailc = new T.Mesh(new T.ConeGeometry(.28,.8,24), bodyM); tailc.rotation.z = Math.PI/2; tailc.position.x = -1.7; cargo.add(tailc);
+  const stripe = new T.Mesh(new T.CylinderGeometry(.345,.31,1.6,24,1,true), redM); stripe.rotation.z = Math.PI/2; stripe.position.x = .1; stripe.scale.set(1,1,1); cargo.add(stripe);
+  const wing = new T.Mesh(new T.BoxGeometry(.7,.06,3.6), bodyM); wing.position.set(.2,.05,0); wing.castShadow = true; cargo.add(wing);
+  [-1,1].forEach(s=>{ const tip = new T.Mesh(new T.BoxGeometry(.7,.065,.3), redM); tip.position.set(.2,.05,s*1.7); cargo.add(tip); });
+  const tp = new T.Mesh(new T.BoxGeometry(.4,.05,1.3), bodyM); tp.position.set(-1.85,.12,0); cargo.add(tp);
+  const fin = new T.Mesh(new T.BoxGeometry(.5,.6,.05), redM); fin.position.set(-1.85,.4,0); cargo.add(fin);
+  for(let k=0;k<5;k++){ const w = new T.Mesh(new T.SphereGeometry(.07,12,8), glassM); w.scale.set(1,1,.3); w.position.set(.9-k*.35,.12,.33); cargo.add(w); }
+  const cock = new T.Mesh(new T.SphereGeometry(.2,16,12), glassM); cock.scale.set(1.1,.7,1.3); cock.position.set(1.15,.2,0); cargo.add(cock);
+  cargo.props = [];
+  [[1.62,0,0],[.6,0,1.0],[.6,0,-1.0]].forEach(([x,y,z])=>{ const hub = new T.Group(); hub.position.set(x,y,z);
+    if(z){ const eng = new T.Mesh(new T.CylinderGeometry(.13,.15,.5,16), darkM); eng.rotation.z = Math.PI/2; eng.position.x = -.25; hub.add(eng); }
+    const blade = new T.Mesh(new T.BoxGeometry(.03,.9,.08), darkM); hub.add(blade); const b2 = blade.clone(); b2.rotation.x = Math.PI/2; hub.add(b2);
+    cargo.add(hub); cargo.props.push(hub); });
+  cargo.hatch = new T.Mesh(new T.BoxGeometry(.5,.04,.4), redM); cargo.hatch.position.set(-.2,-.32,0); cargo.add(cargo.hatch); }
+cargo.visible = false;
 // the jackal: a dark paper silhouette on the ridge
 const jc = document.createElement("canvas"); jc.width = 560; jc.height = 460;
 { const x = jc.getContext("2d"); x.setTransform(280,0,0,-280,280*1.0,460); // units: x -1..1, y 0..1.64
@@ -405,26 +426,35 @@ function renderAt(tn){
   if(t>28.7){ const u = clamp((t-28.7)/.45); sink = 1.25*(1-back(u)); tilt = 0; D.dig = 0; }
   if(t>29.3) { D.pant = .6*clamp((t-29.3)/.3); }
   // version C intro: it falls in filling the frame, slams into the sand, yelps and leaps off the hot ground
-  const INTRO = tn < 3.0;
-  if(INTRO){ D.burn = clamp((tn-.3)/.15); D.splay = 0; D.walkAmt = 0; sq = 1; tilt = 0; dy = 0;
-    if(tn < .25){ const fu = tn/.25; dy = .75*(1-fu*fu); D.splay = 1; tilt = .2*(1-fu); }
-    else if(tn < .45){ sq = 1 - .28*Math.sin((tn-.25)/.2*Math.PI); }
-    else if(tn < 1.05){ const u = (tn-.45)/.6; dy = .6*4*u*(1-u); D.splay = .8*Math.sin(u*Math.PI); D.pant = .9; }
-    else { dy = .07*Math.abs(Math.sin((tn-1.05)*9)); D.walkAmt = .8; D.walk = tn*18; D.pant = .5; } }
+  const INTRO = tn < 3.0, SLAM = 1.45, DROP = .75;
+  if(INTRO){ D.burn = clamp((tn-SLAM-.05)/.15); D.splay = 0; D.walkAmt = 0; sq = 1; tilt = 0; dy = 0;
+    if(tn < SLAM){ const u = clamp((tn-DROP)/(SLAM-DROP)); dy = 4.1*(1-u*u); D.splay = 1; tilt = Math.sin(tn*9)*.5*(1-u) + .2; }
+    else if(tn < SLAM+.2){ sq = 1 - .28*Math.sin((tn-SLAM)/.2*Math.PI); }
+    else if(tn < SLAM+.8){ const u = (tn-SLAM-.2)/.6; dy = .6*4*u*(1-u); D.splay = .8*Math.sin(u*Math.PI); D.pant = .9; }
+    else { dy = .07*Math.abs(Math.sin((tn-SLAM-.8)*9)); D.walkAmt = .8; D.walk = tn*18; D.pant = .5; } }
   drawDog();
   dog.position.set(dx, dy - sink, 0);
   dogTilt.rotation.z = tilt; dogTilt.scale.set(1/sq*.98+.02, sq, 1); dogTilt.position.x = 0;
   camAt(t);
-  if(INTRO){ const k = clamp((tn-.25)/.6), sh = (tn>.25 && tn<.9) ? .07*(1-k) : 0;
-    const cz = portrait ? 3.6 : 3.4, pull = ease(clamp((tn-1.2)/1.8));
-    camera.position.set(.25 + sh*Math.sin(tn*70), .72 + sh*Math.sin(tn*53) + .1*pull, cz + .5*pull); camera.lookAt(.1, .52 + .05*pull, 0); camera.updateMatrixWorld(true); }
+  dog.visible = !(INTRO && tn < DROP);
+  cargo.visible = INTRO && tn < 1.6;
+  if(cargo.visible){ cargo.position.set(-4.6 + 6.1*tn, 4.6 + .08*Math.sin(tn*3), -.2); cargo.rotation.set(0,0,.03*Math.sin(tn*2)); cargo.props.forEach(p=>p.rotation.x = tn*60);
+    cargo.hatch.rotation.z = -1.2*ramp(tn,.5,.7); cargo.hatch.position.y = -.32 - .05*ramp(tn,.5,.7); }
+  if(INTRO){ const k = clamp((tn-SLAM)/.6), sh = (tn>SLAM && tn<SLAM+.65) ? .07*(1-k) : 0;
+    const cz = portrait ? 3.6 : 3.4, pull = ease(clamp((tn-SLAM-.9)/1.5));
+    // up at the plane, then tilt down and follow the dog all the way to the ground
+    const f = ease(clamp((tn-DROP+.1)/(SLAM-DROP+.1)));
+    const dyNow = dog.position.y;
+    const ly = tn < DROP ? 3.2 : Math.max(.52, lerp(3.2, dyNow + .45, Math.min(1, f*1.6)));
+    camera.position.set(lerp(.6, .25, f) + sh*Math.sin(tn*70), lerp(1.6, .72, f) + sh*Math.sin(tn*53) + .1*pull, lerp(portrait?9.5:8.2, cz, f) + .5*pull);
+    camera.lookAt(lerp(-.4, .1, f), tn < SLAM ? ly : .52 + .05*pull, 0); camera.updateMatrixWorld(true); }
   dogYaw.rotation.y = .9*Math.atan2(camera.position.x - dog.position.x, camera.position.z - dog.position.z) - .42;
   // burrow + mound + flying sand
   const dug = ramp(t,25.0,26.0); hole.visible = dug>0; hole.scale.set(dug,.55*dug,1); mound.visible = dug>0; mound.scale.set(dug,.5*dug,.7*dug);
   grains.forEach((m,k)=>{ const per = .55, ph = ((t-25.0)/per + k/grains.length*3)%1, on = t>25.0 && t<26.9;
     m.visible = on; if(!on) return; const sp = .8 + (k%7)/7;
     m.position.set(.1 - ph*1.6*sp, .05 + ph*1.6*sp*(1-ph)*1.4, .1 + Math.sin(k*3.3)*.25); });
-  puffs.forEach((m,k)=>{ const u = INTRO ? clamp((tn-.25)/.7) : clamp((t-.72)/.7), on = u>0 && u<1, a = k/puffs.length*Math.PI*2;
+  puffs.forEach((m,k)=>{ const u = INTRO ? clamp((tn-SLAM)/.7) : clamp((t-.72)/.7), on = u>0 && u<1, a = k/puffs.length*Math.PI*2;
     m.visible = on; if(!on) return; m.position.set(Math.cos(a)*(.25+.6*u), .08+.05*u, Math.sin(a)*(.15+.35*u)); m.scale.setScalar(.6+1.2*u); m.material.opacity = .8*(1-u); });
   // jackal slides in on the ridge, sniffs, then wanders off confused
   const jIn = ramp(t,23.0,23.7), jOut = ramp(t,28.0,28.7); jg.visible = t>23 && t<28.7;
@@ -437,8 +467,8 @@ function renderAt(tn){
   const P = portrait, HT = P ? 13 : 7.5;
   let h = "";
   if(t < 32.6){
-    h += hud(tn<.25 ? -1 : (tn<3.0 ? Math.min(1.0+(tn-.25), 3.0) : -1), 1.0, 3.4, svgThermo("#ff3b2e")+' SAND: '+Math.round(lerp(80,140,clamp((t-1.0)/1.2)))+'°F', "bad", HT, 1.6);
-    if(t>3.6 && t<5.6 && tn>.3){ const s = back(clamp((t-3.7)/.3)); [[.25,.0],[-.25,.0]].forEach(([x,y])=>{ h += xMark(dogPt(x,y+.02), s); }); }
+    h += hud(tn<SLAM ? -1 : (tn<3.0 ? Math.min(1.0+(tn-SLAM), 3.0) : -1), 1.0, 3.4, svgThermo("#ff3b2e")+' SAND: '+Math.round(lerp(80,140,clamp((t-1.0)/1.2)))+'°F', "bad", HT, 1.6);
+    if(t>3.6 && t<5.6 && tn>SLAM+.05){ const s = back(clamp((t-3.7)/.3)); [[.25,.0],[-.25,.0]].forEach(([x,y])=>{ h += xMark(dogPt(x,y+.02), s); }); }
     h += hud(tn<3.0 ? -1 : t, 3.6, 5.5, '✗ PAWS BURNING', "bad", HT, 1.5);
     h += hud(t, 6.3, 8.8, '✓ HEATPROOF PAWS', "good", HT, 1.6);
     h += sparkles(dogPt(0,.03), clamp((t-5.6)/.9), 10, "#bff6ff", 14);
@@ -463,7 +493,7 @@ function renderAt(tn){
       '<div class="stamp" style="font-size:'+(P?2.6:2.0)+'em">FENNEC FOX</div><div style="font-family:Caveat,cursive;font-size:'+(P?1.7:1.3)+'em;color:#1d1830;margin-top:.15em">a real animal of the Sahara</div></div>'; }
     if(INTRO && D.burn>0){ [[.25,.02],[-.25,.02]].forEach(([px,py],j)=>{ const b = dogPt(px,py);
       for(let k=0;k<3;k++){ const ph = (tn*1.4 + k/3 + j*.17)%1; h += marker([b[0]+(k-1)*2.2, b[1]-2-ph*9], '<svg viewBox="0 0 20 60" style="width:1.2em;opacity:'+(Math.sin(ph*Math.PI)*.9).toFixed(2)+'"><path d="M10 58 C2 48 18 38 10 28 C2 18 18 10 10 2" fill="none" stroke="#ffffff" stroke-width="4" stroke-linecap="round"/></svg>'); } }); }
-    if(tn > .3){ const left = Math.max(0, Math.ceil(20 - (tn-.3)*20/19.5)), done = tn >= 19.85, low = left <= 5 && !done;
+    if(tn > SLAM+.05){ const left = Math.max(0, Math.ceil(20 - (tn-SLAM-.05)*20/(19.85-SLAM-.05))), done = tn >= 19.85, low = left <= 5 && !done;
       h += '<div style="position:absolute;left:50%;top:'+(portrait?5.5:2)+'%;transform:translateX(-50%) scale('+(done ? back(clamp((tn-19.85)/.3)) : 1).toFixed(3)+');font-family:Fredoka;font-weight:700;font-size:'+(portrait?1.25:1.0)+'em;white-space:nowrap;'+
         'background:'+(done?'#34d8ec':'#1d1830')+';color:'+(done?'#10283a':(low && Math.floor(tn*4)%2 ? '#ff4b3e' : '#fff'))+';border:.11em solid #fff;border-radius:999px;padding:.12em .7em;box-shadow:.1em .1em 0 rgba(0,0,0,.35)">'+
         (done ? '✓ SURVIVED' : '⏱ SURVIVAL TIMER 0:'+String(left).padStart(2,'0'))+'</div>'; }

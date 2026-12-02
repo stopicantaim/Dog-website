@@ -53,7 +53,7 @@ Both cuts end on the fennec fox reveal, with no end card and no logo tag in the 
 
 `dillons-chihuahua-fennec-vertical-C.mp4` and `…-square-C.mp4` are a 23.6 s cut, made after version A held only 51% of YouTube viewers past the swipe, with an average watch of about 11 s.
 
-- It opens with a slam: the Chihuahua falls into frame, hits the sand at 0.25 s (boom, beat drop, sand burst, camera shake, "SAND: 140°F"), then its paws turn red and steam and it yelps and leaps off the hot sand.
+- It opens with a plane drop: a toy cargo plane flies over the desert, a hatch opens, and the Chihuahua tumbles out. The camera follows it down until it slams into the sand at 1.45 s, on "got dropped" (boom, beat drop, sand burst, camera shake, "SAND: 140°F"). Then its paws turn red and steam, and it yelps and leaps off the hot sand.
 - A survival timer counts down from 0:20 at the top and flips to "✓ SURVIVED" at the reveal.
 - It keeps the paws, ears and jackal beats and the reveal, and drops the camouflage and water beats.
 - It re-uses lines of the same voiceover, re-timed. The scene is `fennec-c.html`. Its music is a punchier trap-style track in `soundtrack-c.py`: 808 bass, hi-hat rolls, a desert lead hook, and drops on each "So…" fix. The music is mixed about 7 dB under the voice and swells in the gaps.
