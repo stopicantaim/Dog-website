@@ -1,11 +1,11 @@
 # "If a Chihuahua got dropped in the Sahara…": a fennec fox build ad
 
-A 43 s "build an animal" ad with a voiceover, in two formats:
+A 36.7 s "build an animal" ad with a voiceover, in two formats:
 
 - `dillons-chihuahua-fennec-vertical.mp4`: 1080×1920 (Reels, TikTok, Shorts, Stories)
 - `dillons-chihuahua-fennec-square.mp4`: 1080×1080 (feed posts)
 
-The earlier 36.4 s cut with captions and music only (no voice) is kept as `…-no-voice.mp4`. It's the "B" side of test 3 in the Hook Test Tracker, which pits the voiceover against text-only.
+The captions-and-music-only cut (no voice, 32.6 s) is kept as `…-no-voice.mp4`. It's the "B" side of test 3 in the Hook Test Tracker, which pits the voiceover against text-only.
 
 Copy for posting (caption, pinned comment, description) is in [caption.md](caption.md).
 
@@ -29,7 +29,6 @@ The times below are from the original 36.4 s cut; with the voiceover everything 
 | 18.3 | No water → kidneys save every drop, for days (x-ray cutaway) | WATER: 0 → ✓ DAYS WITHOUT A DRINK |
 | 23.1 | A jackal smells lunch → digs a burrow and vanishes | ⚠ JACKAL! → ✓ GONE IN SECONDS |
 | 28.7 | Pops back up: "Congratulations… you built a FENNEC FOX." | FENNEC FOX stamp |
-| 32.6 | End card: "Which dog should I drop somewhere next?" plus booking info | |
 
 The dog is a single 2D paper cut-out card, redrawn every frame from shape parameters so it can morph:
 - fur soles
@@ -47,3 +46,5 @@ Music and sound effects are synthesized by `soundtrack.py` (nothing sampled or l
 2. Serve this folder on 8766.
 3. Run `node render.js frames 1080 1920` to render the frames for ffmpeg.
 4. Run `python3 soundtrack.py soundtrack.wav` to write the music and effects. The voice was mixed on top with the music ducked under it (ffmpeg `sidechaincompress`), and the result was normalised to −18 LUFS with `loudnorm`.
+
+Both cuts end on the fennec fox reveal, with no end card and no logo tag in the picture. The comment question and the booking details go in the post caption ([caption.md](caption.md)).

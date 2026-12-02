@@ -222,7 +222,7 @@ jackal.castShadow = true; jackal.customDepthMaterial = new T.MeshDepthMaterial({
 const jg = new T.Group(); jackal.position.y = .82; jg.add(jackal); scene.add(jg);
 
 // ── timeline ──────────────────────────────────────────────────────
-const TOTAL = 43.0;
+const TOTAL = 36.65;   // ends on the reveal, before the end card
 // the script: [start, end, text]. Words light up one at a time.
 // the voiceover (ElevenLabs, "Roger"): line timings measured from its pauses
 const LINES = [
@@ -259,7 +259,7 @@ function dogPt(x,y){ const v = new T.Vector3(x - (BX[0]+BX[2])/2, y - (BX[1]+BX[
 
 // ── overlays ──────────────────────────────────────────────────────
 const logo = "http://localhost:8765/ART/logo-3d.png?v=dog2", badge = "http://localhost:8765/ART/badge.png?v=dog2";
-const brand = '<div class="brand" style="left:4%;bottom:'+(portrait?3.2:3.5)+'%;font-size:'+(portrait?.95:.8)+'em"><img src="'+logo+'">Dillon\'s Pet Care</div>';
+const brand = '';   // no logo tag in the video
 function captions(t){
   const cur = WORDS.findIndex(w=>t>=w.t && t<w.e+ (w===WORDS[WORDS.length-1]?1.2:0));
   let k = cur; if(k<0){ // between words: keep the line that just finished for a moment
