@@ -1,6 +1,6 @@
 # "If a Chihuahua got dropped in the Sahara…": a fennec fox build ad
 
-A 36.4 s "build an animal" ad in two formats:
+A 43 s "build an animal" ad with a voiceover, in two formats:
 
 - `dillons-chihuahua-fennec-vertical.mp4`: 1080×1920 (Reels, TikTok, Shorts, Stories)
 - `dillons-chihuahua-fennec-square.mp4`: 1080×1080 (feed posts)
@@ -14,7 +14,9 @@ The ad follows the viral "you built a ___" template:
 - A chain of problem → "So…" → "But…" beats follows, each with an everyday comparison.
 - It ends on a reveal and a comment question.
 
-Captions light up word by word, so the ad works with the sound off. Red labels mark a problem and cyan labels mark the fix. The paper dog changes shape on screen at each "So…".
+The voiceover is ElevenLabs ("Roger"), in `voiceover.mp3`. The picture was first timed for a 36.4 s cut, so `fennec.html` maps voiceover time onto picture time (`WARP`) so each change lands on its line. Captions follow the voice word by word, so the ad also works with the sound off. Red labels mark a problem and cyan labels mark the fix. The paper dog changes shape on screen at each "So…".
+
+The times below are from the original 36.4 s cut; with the voiceover everything runs about 18% slower (43 s).
 
 | Time | Beat | Labels |
 |---|---|---|
@@ -42,4 +44,4 @@ Music and sound effects are synthesized by `soundtrack.py` (nothing sampled or l
 1. Serve the repo on port 8765 (for `js/three.min.js` and the logo art).
 2. Serve this folder on 8766.
 3. Run `node render.js frames 1080 1920` to render the frames for ffmpeg.
-4. Run `python3 soundtrack.py soundtrack.wav` to write the audio. It was mixed to −18 LUFS with ffmpeg's `loudnorm`.
+4. Run `python3 soundtrack.py soundtrack.wav` to write the music and effects. The voice was mixed on top with the music ducked under it (ffmpeg `sidechaincompress`), and the result was normalised to −18 LUFS with `loudnorm`.
