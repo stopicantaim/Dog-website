@@ -191,7 +191,11 @@ def stabs(t0, t1, g=.07):
         t += S*2; k += 1
 
 # arrangement (voice lines in brackets)
-bars(0.0, 5.4, 2); hook(0.0, 5.4)                             # [What if… / paws burn] — full energy from frame one
+# the intro: a whoosh as it falls, a SLAM into the sand at 0.25 s where the beat drops in, a yelp as it leaps off the hot sand
+place(sweep(1800, 300, .25)*np.linspace(.3,1,int(SR*.25)), 0.0, .12); place(whoosh(.25), 0.0, .3)
+place(impact(), 0.25, .55); place(b808(D('D1'), 1.1, glide=.8), 0.25, .5); place(noise_burst(.4, lo=20, decay=.12), 0.25, .35)
+place(bark(950)*np.linspace(1,.6,int(SR*.16)), 0.5, .2); place(bark(1050), 0.68, .12)
+bars(0.25, 5.4, 3); hook(0.25, 5.4)                           # [What if… / paws burn] — full energy straight after the slam
 place(impact(), 5.45, .35); bars(5.45, 8.4, 3); hook(5.45, 8.4, .1); stabs(5.45, 8.4)   # [So fur grows… snow boots] — drop
 bars(8.5, 9.9, 1, 'D#1'); place(riser(.35), 9.9, .14)         # [But now it's overheating] — tension
 place(impact(), 10.25, .35); bars(10.25, 13.95, 3); hook(10.25, 13.95, .11); stabs(10.25, 13.95)   # [ears HUGE… radiators] — drop
@@ -204,8 +208,8 @@ place(impact(), 19.85, .4); bars(19.85, 23.1, 3); hook(19.85, 23.1, .12); stabs(
 place(impact(), 23.05, .3); place(b808(D('D1'), .9), 23.05, .4)
 
 # sound effects (quieter, under the beat)
-place(sizzle(5.2), 0.0, .04, pan=-.2)
-for j in range(20): place(chirp(900, 1300, .05), 0.15 + j*.25, .025, pan=(-1)**j*.3)
+place(sizzle(5.0), 0.3, .05, pan=-.2)
+for j in range(17): place(chirp(900, 1300, .05), 1.1 + j*.25, .025, pan=(-1)**j*.3)
 shimmer(5.55); ding(6.25)
 shimmer(10.25); ding(12.3)
 place(whoosh(.35), 13.95, .2); place(growl(), 14.35, .26, pan=.4)
