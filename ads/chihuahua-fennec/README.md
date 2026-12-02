@@ -59,3 +59,7 @@ Both cuts end on the fennec fox reveal, with no end card and no logo tag in the 
 - It re-uses lines of the same voiceover, re-timed. The scene is `fennec-c.html`. Its music is a punchier trap-style track in `soundtrack-c.py`: 808 bass, hi-hat rolls, a desert lead hook, and drops on each "So…" fix. The music is mixed about 7 dB under the voice and swells in the gaps.
 
 It's logged as test 3-C in the Hook Test Tracker.
+
+### Version C in 3D (style test)
+
+`…-vertical-C-3d.mp4` and `…-square-C-3d.mp4` are version C with a rounded, toy-like 3D Chihuahua in place of the paper cut-out. Everything else is identical: cut, intro, timer, voice, music and labels. The dog is built from three.js spheres, cones and cylinders and morphs with the same controls. The scene is `fennec-c-3d.html`.
