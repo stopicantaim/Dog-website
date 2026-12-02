@@ -238,11 +238,28 @@ for k in range(40): place(noise_burst(.02, lo=2, decay=.006), CRASH + .5 + k*.23
 place(noise_burst(.06, lo=3, decay=.02), 19.6, .2)                             # parachute pop
 tt = np.arange(int(SR*1.4))/SR; place(np.sin(2*np.pi*np.cumsum(1500*np.exp(-tt*.6)*(1+.02*np.sin(2*np.pi*6*tt)))/SR)*np.minimum(1,tt/.05)*np.minimum(1,(1.4-tt)/.2), 19.7, .05, pan=-.3)
 
+# junk landing gags, the crate, the double-take, and the crate bursting open at the reveal
+def squeak2():
+    t = np.arange(int(SR*.25))/SR; f = 1400 + 900*np.sin(np.pi*t/.25)
+    return np.sin(2*np.pi*np.cumsum(f)/SR)*np.sin(np.pi*t/.25)
+def bonk(f=520):
+    t = np.arange(int(SR*.25))/SR; ff = f*np.exp(-t*8)
+    return np.sin(2*np.pi*np.cumsum(ff)/SR)*np.exp(-t*14) + noise_burst(.25, lo=4, decay=.02)[:len(t)]*.3
+place(bonk(480), 1.8, .2); place(noise_burst(.1, lo=3, decay=.03), 1.85, .1)            # suitcase
+place(squeak2(), 2.1, .14)                                                              # rubber chicken
+place(bonk(700), 2.4, .12); place(bell(D('A6'), .6), 2.55, .1)                          # toaster ding
+place(kick2(), 2.7, .45); place(noise_burst(.3, lo=25, decay=.1), 2.7, .2)              # bowling ball thud
+for k in range(10): place(noise_burst(.03, lo=6, decay=.01), 2.8 + k*.11, .04)        # ...rolling
+place(kick2(), 2.0, .35); place(bonk(300), 2.0, .12)                                     # crate thud
+place(sweep(520, 330, .18), 8.45, .1); place(sweep(400, 250, .3), 8.68, .1)             # "uh oh"
+place(noise_burst(.15, lo=10, decay=.05), 20.45, .25); place(sweep(400, 1600, .25), 20.45, .08)   # crate bursts
+for j, n in enumerate(['A5','C#6','E6']): place(bell(D(n), .8), 20.7 + j*.08, .08)
+
 mix = np.stack([L, R], 1)
 mix[:int(SR*.01)] *= np.linspace(0,1,int(SR*.01))[:,None]
 mix[-int(SR*.4):] *= np.linspace(1,0,int(SR*.4))[:,None]
 mix = np.tanh(mix/np.max(np.abs(mix))*1.4)/np.tanh(1.4)*0.89      # a little glue
-out = sys.argv[1] if len(sys.argv) > 1 else "fennec_c5.wav"
+out = sys.argv[1] if len(sys.argv) > 1 else "fennec_c6.wav"
 with wave.open(out,'wb') as wv:
     wv.setnchannels(2); wv.setsampwidth(2); wv.setframerate(SR); wv.writeframes((mix*32767).astype('<i2').tobytes())
 print("wrote", out)

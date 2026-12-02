@@ -59,6 +59,15 @@ Both cuts end on the fennec fox reveal, with no end card and no logo tag in the 
   - It sputters and trails smoke, then nosedives with a "MAYDAY!" tag.
   - It crashes behind the dunes, and the wreck smokes for the rest of the video. In the paper version the crash comes at 8.3 s, between "like snow boots" and "But now it's overheating". In the 3D version it comes at 13.4 s, just before the cut to the jackal; the 3D music and effects are in `soundtrack-c-3d.py`.
   - At the reveal, the pilot floats down under a parachute.
+- Junk falls out of the plane after the dog, and the dog flinches at each landing:
+  - a suitcase that bursts open ("BONK!")
+  - a rubber chicken ("SQUEAK!")
+  - a toaster that pops its toast ("DING!")
+  - a bowling ball that thuds and rolls ("THUD!")
+- A "?" mystery crate lands at 2 s, sits in the background, and bursts open at the reveal with giant fake fennec ears and a "FENNEC STARTER KIT" tag.
+- When the plane explodes, the dog spins round to look at it, with an "UH OH…" bubble.
+
+These extras are in the paper version only.
 - It keeps the paws, ears and jackal beats and the reveal, and drops the camouflage and water beats.
 - It re-uses lines of the same voiceover, re-timed. The scene is `fennec-c.html`. Its music is a punchier trap-style track in `soundtrack-c.py`: 808 bass, hi-hat rolls, a desert lead hook, and drops on each "So…" fix. The music is mixed about 7 dB under the voice and swells in the gaps.
 

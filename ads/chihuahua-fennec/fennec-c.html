@@ -266,6 +266,80 @@ function updateCrash(tn){
   const pu = clamp((tn-19.6)/4.0); chute.visible = tn > 19.6; if(chute.visible){ chute.position.set(lerp(-1.1,-1.5,pu) + .15*Math.sin(tn*1.6), lerp(2.5,1.25,pu), -6); chute.rotation.z = .12*Math.sin(tn*1.6); }
 }
 
+// ── extras: junk falls out of the plane, a "?" mystery crate, and the dog's double-take at the crash ──
+const XM = (c, r=.6, o={}) => new T.MeshStandardMaterial(Object.assign({color:col(c), roughness:r}, o));
+const mk = (geo, mat, x=0, y=0, z=0) => { const m = new T.Mesh(geo, mat); m.position.set(x,y,z); m.castShadow = m.receiveShadow = true; return m; };
+// the junk: each falls from the plane at `rel`, lands at (x, z) at `land`, then does its gag
+function suitcase(){ const g = new T.Group(); const base = mk(new T.BoxGeometry(.5,.16,.34), XM("#8a5a34",.7), 0,.08,0); g.add(base);
+  const lidP = new T.Group(); lidP.position.set(-.25,.16,0); const lid = mk(new T.BoxGeometry(.5,.08,.34), XM("#9a6a3c",.7), .25,.04,0); lidP.add(lid);
+  const handle = mk(new T.TorusGeometry(.05,.012,8,16,Math.PI), XM("#3a2a1a",.5), .25,.1,0); lidP.add(handle); g.add(lidP); g.lid = lidP;
+  g.clothes = ["#ff6b4a","#34d8ec","#ffd24a","#8a4a8a"].map((c,k)=>{ const m = mk(new T.BoxGeometry(.16,.03,.12), XM(c,.9), 0,.14,0); m.visible = false; g.add(m); return m; }); return g; }
+function chicken(){ const g = new T.Group(); const y = XM("#ffd84a",.5);
+  g.add(mk(new T.SphereGeometry(.12,20,14), y, 0,.1,0)); g.children[0].scale.set(1.5,.8,.8);
+  const neck = mk(new T.CylinderGeometry(.035,.05,.22,12), y, .16,.22,0); neck.rotation.z = -.5; g.add(neck);
+  g.add(mk(new T.SphereGeometry(.06,14,10), y, .23,.33,0));
+  const comb = mk(new T.SphereGeometry(.035,10,8), XM("#e0302a",.6), .22,.4,0); comb.scale.set(1.3,.8,.5); g.add(comb);
+  const beak = mk(new T.ConeGeometry(.025,.08,10), XM("#ff8a2a",.5), .3,.33,0); beak.rotation.z = -Math.PI/2; g.add(beak);
+  [.02,-.02].forEach(z=>g.add(mk(new T.SphereGeometry(.01,8,6), XM("#111",.3), .25,.35,z*2.4))); return g; }
+function toaster(){ const g = new T.Group(); const body = mk(new T.BoxGeometry(.3,.2,.18), XM("#c9ced6",.25,{metalness:.6}), 0,.1,0); g.add(body);
+  g.add(mk(new T.BoxGeometry(.04,.06,.02), XM("#3a3046",.5), .12,.12,.1));
+  g.toast = [-.05,.05].map(x=>{ const t = mk(new T.BoxGeometry(.03,.14,.13), XM("#d9a35a",.9), x,.16,0); g.add(t); return t; }); return g; }
+function bowling(){ const g = new T.Group(); const b = mk(new T.SphereGeometry(.13,24,18), XM("#1d1830",.15,{metalness:.2}), 0,.13,0); g.add(b);
+  [[.06,.22,.05],[.1,.2,-.02],[.04,.24,-.05]].forEach(([x,y,z])=>g.add(mk(new T.SphereGeometry(.018,8,6), XM("#000",.9), x,y,z))); return g; }
+const JUNK = [
+  {o:suitcase(), rel:.95, land:1.8, x:-.85, z:-.7, spin:5, gag:"burst"},
+  {o:chicken(),  rel:1.05, land:2.1, x:1.05, z:-.45, spin:7, gag:"squeak"},
+  {o:toaster(),  rel:1.15, land:2.4, x:.7, z:-1.1, spin:6, gag:"toast"},
+  {o:bowling(),  rel:1.25, land:2.7, x:-.6, z:.05, spin:3, gag:"roll"},
+];
+JUNK.forEach(j=>{ scene.add(j.o); j.o.visible = false; j.o.scale.setScalar(1.7); });
+const JS = 1.7;
+// the mystery crate
+const crate = new T.Group(); scene.add(crate); crate.visible = false;
+{ const c = document.createElement("canvas"); c.width = c.height = 256; const g = c.getContext("2d");
+  g.fillStyle = "#b07a42"; g.fillRect(0,0,256,256); g.strokeStyle = "#7a4e28"; g.lineWidth = 10; g.strokeRect(10,10,236,236);
+  g.beginPath(); g.moveTo(10,10); g.lineTo(246,246); g.stroke(); for(let y=64;y<256;y+=64){ g.lineWidth = 3; g.beginPath(); g.moveTo(10,y); g.lineTo(246,y); g.stroke(); }
+  g.fillStyle = "#fffaf0"; g.beginPath(); g.arc(128,128,62,0,Math.PI*2); g.fill(); g.lineWidth = 6; g.strokeStyle = "#1d1830"; g.stroke();
+  g.fillStyle = "#ff6b4a"; g.font = "700 110px Fredoka, sans-serif"; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText("?",128,136);
+  const tx = new T.CanvasTexture(c); tx.encoding = T.sRGBEncoding; crate.tex = tx; crate.canvas = c;
+  const mat = new T.MeshStandardMaterial({map:tx, roughness:.85});
+  crate.scale.setScalar(1.3); crate.box = mk(new T.BoxGeometry(.5,.5,.5), mat, 0,.25,0); crate.add(crate.box);
+  crate.lid = mk(new T.BoxGeometry(.54,.06,.54), XM("#9a6a3c",.8), 0,.53,0); crate.add(crate.lid);
+  // inside: a pair of giant fake fennec ears on a headband
+  const ears = new T.Group(); ears.visible = false; crate.add(ears); crate.ears = ears;
+  const band = mk(new T.TorusGeometry(.18,.025,10,24,Math.PI), XM("#ff6b4a",.5), 0,0,0); ears.add(band);
+  [-1,1].forEach(s=>{ const e = mk(new T.ConeGeometry(.12,.42,20), XM("#ecd0a0",.7), s*.16,.28,0); e.scale.z = .35; e.rotation.z = -s*.25; ears.add(e);
+    const ei = mk(new T.ConeGeometry(.08,.32,20), XM("#f7d2bd",.7), s*.16,.26,.02); ei.scale.z = .3; ei.rotation.z = -s*.25; ears.add(ei); }); }
+const CRATE = {rel:.9, land:2.0, x:-.55, z:-2.0}, CRATE_OPEN = 20.45;
+function fallPos(j, tn){       // from the plane's hatch to the landing spot, with a spin
+  const px = -4.6 + 6.1*j.rel - .2, py = 4.6 - .35, u = clamp((tn-j.rel)/(j.land-j.rel));
+  return [lerp(px, j.x, u), py*(1-u*u), lerp(-.2, j.z, u), u]; }
+function updateExtras(tn){
+  JUNK.forEach((j,k)=>{ const o = j.o; o.visible = tn >= j.rel; if(!o.visible) return;
+    if(tn < j.land){ const [x,y,z] = fallPos(j, tn); o.position.set(x,y,z); o.rotation.set(tn*j.spin*.7, tn*j.spin*.4, tn*j.spin); return; }
+    const a = tn - j.land, hop = a < .35 ? .25*4*(a/.35)*(1-a/.35) : 0;
+    o.position.set(j.x, hop, j.z); o.rotation.set(0, .4*k, a < .35 ? .3*(1-a/.35)*Math.sin(a*30) : 0);
+    if(j.gag==="burst"){ const u = clamp(a/.25); o.lid.rotation.z = -1.9*back(u)*.9; o.clothes.forEach((c,i)=>{ c.visible = a>0; const v = clamp(a/.6), dir = i/4*Math.PI*2+.5;
+        c.position.set(Math.cos(dir)*.35*v, .14 + .5*4*v*(1-v), Math.sin(dir)*.3*v); c.rotation.set(v*6+i, v*3, v*5); }); }
+    if(j.gag==="squeak"){ o.scale.set(JS, JS*(a < .25 ? 1 - .35*Math.sin(a/.25*Math.PI) : 1), JS); }
+    if(j.gag==="toast"){ o.toast.forEach((t,i)=>{ const v = clamp((a-.15)/.5); t.position.y = .16 + .45*4*v*(1-v) + (v>=1 ? .0 : 0); t.rotation.z = v*(i?3:-3); t.position.x = (i?.05:-.05) + (i?1:-1)*.15*v; }); }
+    if(j.gag==="roll"){ const r = clamp(a/1.4); o.position.x = j.x - .55*ease(r); o.rotation.z = 4.2*ease(r); }
+  });
+  // the crate: falls, thuds, sits; at the reveal the lid blows off and the fake ears pop up
+  crate.visible = tn >= CRATE.rel;
+  if(crate.visible){
+    if(tn < CRATE.land){ const [x,y,z] = fallPos(CRATE, tn); crate.position.set(x,y,z); crate.rotation.set(tn*3, tn*2, tn*4); }
+    else { const a = tn - CRATE.land; crate.position.set(CRATE.x, 0, CRATE.z); crate.rotation.set(0, .5 + (tn>CRATE_OPEN-.6 && tn<CRATE_OPEN ? .06*Math.sin(tn*60) : 0), a<.3 ? .15*Math.sin(a*40)*(1-a/.3) : 0); }
+    const o = clamp((tn-CRATE_OPEN)/.6);
+    crate.lid.position.set(-.9*o, .53 + 1.6*4*o*(1-o)*.6 + (o>=1 ? -.5 : 0)*0, 0); crate.lid.rotation.z = o*4;
+    if(o>=1){ crate.lid.position.set(-.75, .03, .1); crate.lid.rotation.set(0,0,.1); }
+    crate.ears.visible = tn > CRATE_OPEN; const e = clamp((tn-CRATE_OPEN)/.5); crate.ears.position.y = .3 + .45*back(e); crate.ears.rotation.y = (1-e)*3;
+  }
+}
+// dog's double-take at the crash: it turns to face the explosion for a second
+const LOOK = [8.35, 9.6];
+const lookFlip = tn => (tn > LOOK[0] && tn < LOOK[1]) ? -1 : 1;
+
 // the jackal: a dark paper silhouette on the ridge
 const jc = document.createElement("canvas"); jc.width = 560; jc.height = 460;
 { const x = jc.getContext("2d"); x.setTransform(280,0,0,-280,280*1.0,460); // units: x -1..1, y 0..1.64
@@ -386,7 +460,10 @@ function renderAt(tn){
     else { dy = .07*Math.abs(Math.sin((tn-SLAM-.8)*9)); D.walkAmt = .8; D.walk = tn*18; D.pant = .5; } }
   drawDog();
   dog.position.set(dx, dy - sink, 0);
-  dogTilt.rotation.z = tilt; dogTilt.scale.set(1/sq*.98+.02, sq, 1); dogTilt.position.x = 0;
+  // flinches as each piece of junk lands
+  JUNK.forEach(j=>{ const a2 = tn - j.land; if(a2 > 0 && a2 < .22) sq = Math.min(sq, 1 - .12*Math.sin(a2/.22*Math.PI)); });
+  { const a2 = tn - CRATE.land; if(a2 > 0 && a2 < .22) sq = Math.min(sq, 1 - .12*Math.sin(a2/.22*Math.PI)); }
+  dogTilt.rotation.z = tilt; dogTilt.scale.set((1/sq*.98+.02)*lookFlip(tn), sq, 1); dogTilt.position.x = 0;
   camAt(t);
   dog.visible = !(INTRO && tn < DROP);
   cargo.visible = INTRO && tn < 1.6;
@@ -414,6 +491,7 @@ function renderAt(tn){
   jackal.scale.x = t>27.3 ? 1 : -1;      // faces the dog, then turns away
   jackal.position.y = .82 + (t>23.7 && t<27 ? .02*Math.sin(t*12) : 0);
   updateCrash(tn);
+  updateExtras(tn);
   if(tn >= 1.6 && tn < 3.0) cargo.visible = false;
   renderer.render(scene, camera);
 
@@ -453,6 +531,12 @@ function renderAt(tn){
         (done ? '✓ SURVIVED' : '⏱ SURVIVAL TIMER 0:'+String(left).padStart(2,'0'))+'</div>'; }
     if(tn > 6.3 && tn < CRASH_T){ const pp = toScreen(cargo.position.x, cargo.position.y - .7, cargo.position.z); if(pp[0]>3 && pp[0]<97 && pp[1]>3) h += marker(pp, '<span class="hud bad" style="position:static;font-size:.9em">MAYDAY!</span>', 1, 'transform:translate(-50%,-50%) rotate('+(4*Math.sin(tn*14)).toFixed(1)+'deg) scale('+back(clamp((tn-6.4)/.3)).toFixed(3)+')'); }
     if(tn > CRASH_T && tn < CRASH_T + .9){ const bp = toScreen(CRASH.x, CRASH.y + 2.2, CRASH.z); h += marker(bp, '<span style="font-family:Fredoka;font-weight:700;font-size:2.4em;color:#ffd24a;-webkit-text-stroke:.07em #1d1830;paint-order:stroke fill">BOOM!</span>', 1, 'transform:translate(-50%,-50%) rotate(-8deg) scale('+back(clamp((tn-CRASH_T)/.25)).toFixed(3)+')'); }
+    { const bonks = JUNK.map(j=>[j.land, j]).concat([[CRATE.land, CRATE]]); bonks.forEach(([tl, j],k)=>{ const a2 = tn - tl; if(a2 > 0 && a2 < .55){ const p = toScreen(j.x, .85, j.z);
+        h += marker(p, '<span style="font-family:Fredoka;font-weight:700;font-size:2.0em;color:#ffd24a;-webkit-text-stroke:.07em #1d1830;paint-order:stroke fill">'+(['BONK!','SQUEAK!','DING!','THUD!','THUD!'][k])+'</span>', 1, 'transform:translate(-50%,-50%) rotate('+(k%2?8:-8)+'deg) scale('+back(clamp(a2/.18)).toFixed(3)+');opacity:'+clamp((.55-a2)/.15).toFixed(2)); } }); }
+    if(tn > LOOK[0]+.05 && tn < LOOK[1]+.3){ const p = dogPt(0, 1.3); const s2 = back(clamp((tn-LOOK[0]-.05)/.2))*clamp((LOOK[1]+.3-tn)/.2);
+      h += marker([p[0], p[1]], '<div style="background:#fffaf0;border:.11em solid #1d1830;border-radius:1em;padding:.15em .6em;font-family:Fredoka;font-weight:700;font-size:1.35em;white-space:nowrap;box-shadow:.1em .1em 0 #1d1830">UH OH…</div>', 1, 'transform:translate(-50%,-50%) scale('+s2.toFixed(3)+')'); }
+    if(tn > CRATE_OPEN){ const p = toScreen(CRATE.x, 1.7, CRATE.z); const s3 = back(clamp((tn-CRATE_OPEN-.3)/.3)); if(s3>0) h += marker(p, '<span class="hud good" style="position:static;font-size:1.05em">FENNEC STARTER KIT</span>', 1, 'transform:translate(-50%,-50%) rotate(-4deg) scale('+s3.toFixed(3)+')');
+      h += sparkles(toScreen(CRATE.x, .7, CRATE.z), clamp((tn-CRATE_OPEN)/.9), 10, "#fff3a0", 8); }
     h += captions(tn);
     h += brand;
   } else {
