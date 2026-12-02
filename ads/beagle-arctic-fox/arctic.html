@@ -1,0 +1,560 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@700;800;900&family=Caveat:wght@700&display=swap">
+<style>
+html,body{margin:0;background:#fff7ea;overflow:hidden}
+#stage{position:relative;overflow:hidden}
+canvas{display:block}
+.ov{position:absolute;inset:0;pointer-events:none;font-family:'Nunito',sans-serif;color:#2b2340}
+.capbox{position:absolute;left:50%;transform:translateX(-50%);width:92%;text-align:center;line-height:1.08}
+.w{display:inline-block;font-family:'Nunito',sans-serif;font-weight:900;color:#fff;-webkit-text-stroke:.09em #1d1830;paint-order:stroke fill;
+  text-shadow:.06em .07em 0 #1d1830;margin:0 .2em;text-transform:uppercase;letter-spacing:.01em}
+.hud{position:absolute;left:50%;display:inline-flex;align-items:center;gap:.35em;white-space:nowrap;font-family:'Fredoka',sans-serif;font-weight:700;
+  border:.11em solid #1d1830;border-radius:.45em;padding:.14em .6em;box-shadow:.12em .12em 0 #1d1830}
+.bad{background:#ff4b3e;color:#fff}
+.good{background:#34d8ec;color:#10283a}
+.mk{position:absolute;transform:translate(-50%,-50%);font-family:'Fredoka',sans-serif;font-weight:700;text-align:center}
+.brand{position:absolute;display:flex;align-items:center;gap:.35em;font-family:'Fredoka',sans-serif;font-weight:700;
+  background:rgba(255,247,234,.94);border:.1em solid #2b2340;border-radius:999px;padding:.18em .7em .18em .25em}
+.brand img{height:1.6em}
+.end{position:absolute;inset:0;background:#fff7ea;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:.45em}
+.end h1{font-family:'Fredoka',sans-serif;font-weight:700;margin:0;line-height:1.02}
+.end .cta{background:#ff6b4a;color:#fff;border:.12em solid #2b2340;border-radius:999px;padding:.3em 1em;font-family:'Fredoka',sans-serif;font-weight:700;box-shadow:.12em .12em 0 #2b2340}
+.end .hand{font-family:'Caveat',cursive;color:#ff6b4a}
+.stamp{display:inline-block;font-family:Fredoka,sans-serif;font-weight:700;letter-spacing:.06em;color:#fff;background:#ff8a3d;border:.12em solid #1d1830;border-radius:.3em;padding:.08em .5em;box-shadow:.12em .12em 0 #1d1830}
+</style>
+</head><body>
+<div id="stage"><div class="ov" id="ov"></div></div>
+<script src="http://localhost:8765/js/three.min.js?v=r128"></script>
+<script>
+"use strict";
+const T = THREE, Q = new URLSearchParams(location.search);
+const W = +Q.get("w")||1080, H = +Q.get("h")||1920, U = Math.min(W,H)/1080, portrait = H > W;
+const stage = document.getElementById("stage"); stage.style.width=W+"px"; stage.style.height=H+"px";
+const ov = document.getElementById("ov"); ov.style.fontSize = (40*U)+"px";
+const col = h => new T.Color(h).convertSRGBToLinear();
+const renderer = new T.WebGLRenderer({antialias:true, preserveDrawingBuffer:true});
+renderer.setPixelRatio(1); renderer.setSize(W,H); renderer.outputEncoding = T.sRGBEncoding;
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = T.PCFSoftShadowMap;
+stage.insertBefore(renderer.domElement, ov);
+const scene = new T.Scene();
+const camera = new T.PerspectiveCamera(40, W/H, .05, 300);
+scene.add(new T.HemisphereLight(0xfff6e6, 0xe8c48c, .75));
+const sun = new T.DirectionalLight(0xfff0d0, .95); sun.position.set(-5,9,7); sun.castShadow = true;
+sun.shadow.mapSize.set(2048,2048); Object.assign(sun.shadow.camera,{left:-6,right:6,top:6,bottom:-6,far:40}); sun.shadow.radius = 4; sun.shadow.bias = -.0006;
+scene.add(sun); scene.add(sun.target);
+const M = (c,r=.9,o={}) => new T.MeshStandardMaterial(Object.assign({color:col(c), roughness:r}, o));
+const lerp = (a,b,t)=>a+(b-a)*t, clamp = (x,a=0,b=1)=>Math.max(a,Math.min(b,x));
+const ease = t => t<.5 ? 4*t*t*t : 1-Math.pow(-2*t+2,3)/2;
+const ramp = (t,a,b) => ease(clamp((t-a)/(b-a)));
+const back = t => { const c=1.7; return 1 + (c+1)*Math.pow(t-1,3) + c*Math.pow(t-1,2); };   // overshoot
+
+// ── sky ────────────────────────────────────────────────────────────
+{ const c = document.createElement("canvas"); c.width = 4; c.height = 256; const g = c.getContext("2d");
+  const gr = g.createLinearGradient(0,0,0,256); gr.addColorStop(0,"#6aa9da"); gr.addColorStop(.55,"#b6dcf2"); gr.addColorStop(.8,"#e8f3fa"); gr.addColorStop(1,"#f6fafd");
+  g.fillStyle = gr; g.fillRect(0,0,4,256); const tx = new T.CanvasTexture(c); tx.encoding = T.sRGBEncoding;
+  const sky = new T.Mesh(new T.SphereGeometry(150,32,16), new T.MeshBasicMaterial({map:tx, side:T.BackSide, fog:false}));
+  scene.add(sky); }
+scene.fog = new T.Fog(col("#e8f1f7"), 24, 110);
+// the sun, big and blazing
+const sunDisc = new T.Mesh(new T.CircleGeometry(4.5,48), new T.MeshBasicMaterial({color:col("#fff6c8"), fog:false}));
+sunDisc.position.set(-30,16,-100); scene.add(sunDisc);
+const halo = new T.Mesh(new T.CircleGeometry(9,48), new T.MeshBasicMaterial({color:col("#fff1a8"), transparent:true, opacity:.35, fog:false}));
+halo.position.copy(sunDisc.position).add(new T.Vector3(0,0,-.5)); scene.add(halo);
+[sunDisc, halo].forEach(m=>m.lookAt(0,0,0));
+
+// ── desert ground: flat where the dog stands, dunes further out ────
+const sand = M("#f2f6fa",1), sand2 = M("#dbe6ef",1), sand3 = M("#ffffff",1), rockM = M("#bfe3f2",.25,{transparent:true, opacity:.92}), rockD = M("#93c9e2",.25,{transparent:true, opacity:.92}), bushM = M("#8a7a4a",1), dark = M("#5a3a22",1);
+{ const g = new T.PlaneGeometry(260,260,180,180); g.rotateX(-Math.PI/2); const p = g.attributes.position;
+  for(let i=0;i<p.count;i++){ const x = p.getX(i), z = p.getZ(i), r = Math.hypot(x,z+1);
+    const k = clamp((r-5)/10); p.setY(i, k*(1.6*Math.sin(x*.16+z*.05) + 1.1*Math.sin(z*.21-x*.07+1.3) + .6*Math.sin(x*.4+z*.33)) + k*k*1.5 - .0); }
+  g.computeVertexNormals(); const m = new T.Mesh(g, sand); m.receiveShadow = true; scene.add(m); }
+// big distant dunes with a light and a shadow side
+function dune(x,z,sx,sy,sz,mat,ry){ const m = new T.Mesh(new T.SphereGeometry(1,48,24,0,Math.PI*2,0,Math.PI/2), mat); m.scale.set(sx,sy,sz); m.position.set(x,-.2,z); m.rotation.y = ry||0; m.receiveShadow = true; scene.add(m); return m; }
+dune(-26,-46,30,7,14,sand3,.3); dune(22,-52,34,9,16,sand,-.2); dune(-4,-70,40,12,18,sand2,0); dune(46,-30,20,6,12,sand3,.5); dune(-50,-20,22,5,14,sand,.2);
+dune(6,-14,9,1.7,5,sand3,-.15);     // the ridge behind the dog, where the jackal will appear
+// rocks and dry shrubs
+function rock(x,z,s,m){ const r = new T.Mesh(new T.DodecahedronGeometry(s,0), m||rockM); r.position.set(x,s*.45,z); r.rotation.set(x,z,x*z); r.scale.y = .7; r.castShadow = r.receiveShadow = true; scene.add(r); }
+rock(-2.6,-1.6,.32); rock(-2.2,-1.3,.16,rockD); rock(2.9,-2.4,.4); rock(3.4,-2.1,.2,rockD); rock(-4.5,-5,.6); rock(5.5,-6,.5,rockD);
+function bush(x,z,s){ const g = new T.Group(); for(let k=0;k<7;k++){ const c = new T.Mesh(new T.CylinderGeometry(.01*s,.02*s,.5*s,5), bushM); c.position.set(Math.sin(k*2.3)*.08*s,.22*s,Math.cos(k*1.7)*.08*s); c.rotation.set(Math.sin(k)*.6,0,Math.cos(k*1.9)*.6); c.castShadow = true; g.add(c); } g.position.set(x,0,z); scene.add(g); }
+/* no bushes in the Arctic */
+// the burrow: a dark hole and a mound of dug-out sand behind it
+const hole = new T.Mesh(new T.CircleGeometry(.36,40), M("#4f6f88",1)); hole.rotation.x = -Math.PI/2; hole.position.set(1.15,.006,.08); hole.scale.set(1,.55,1); scene.add(hole);
+const mound = new T.Mesh(new T.SphereGeometry(.5,32,16,0,Math.PI*2,0,Math.PI/2), sand3); mound.position.set(-.55,0,-.12); mound.scale.set(1,.5,.7); mound.receiveShadow = mound.castShadow = true; scene.add(mound);
+// flying sand
+const grains = []; for(let k=0;k<60;k++){ const m = new T.Mesh(new T.SphereGeometry(.018+.012*((k*37)%5)/5,6,4), k%3?sand2:sand3); m.castShadow = true; scene.add(m); grains.push(m); }
+// a little landing puff
+const puffs = []; for(let k=0;k<10;k++){ const m = new T.Mesh(new T.SphereGeometry(.09,12,8), new T.MeshStandardMaterial({color:col("#ffffff"), transparent:true, opacity:.85, roughness:1})); scene.add(m); puffs.push(m); }
+
+// ── the paper puppet: one paper card, redrawn every frame so it can change shape ──
+const grain = (()=>{ const c = document.createElement("canvas"); c.width = c.height = 256; const x = c.getContext("2d");
+  const im = x.createImageData(256,256); let s = 7; const rnd = ()=>{ s = (s*16807)%2147483647; return s/2147483647; };
+  for(let i=0;i<im.data.length;i+=4){ const v = 205 + rnd()*50; im.data[i]=im.data[i+1]=im.data[i+2]=v; im.data[i+3]=255; }
+  x.putImageData(im,0,0); x.globalAlpha = .16; x.strokeStyle = "#8a7a60"; x.lineWidth = .7;
+  for(let k=0;k<140;k++){ const a = rnd()*Math.PI*2, l = 4+rnd()*14, px = rnd()*256, py = rnd()*256; x.beginPath(); x.moveTo(px,py); x.lineTo(px+Math.cos(a)*l, py+Math.sin(a)*l); x.stroke(); }
+  return c; })();
+const hx2 = h => [parseInt(h.slice(1,3),16), parseInt(h.slice(3,5),16), parseInt(h.slice(5,7),16)];
+const mix = (a,b,t) => { const A = hx2(a), B = hx2(b); return "rgb("+A.map((v,i)=>Math.round(lerp(v,B[i],t))).join(",")+")"; };
+// a path is a list of [cmd, ...numbers]; two paths with the same commands can be blended
+function mp(a,b,t){ const p = new Path2D(); a.forEach((s,i)=>{ const n = s.slice(1).map((v,k)=>lerp(v,b[i][k+1],t)); p[{M:"moveTo",L:"lineTo",C:"bezierCurveTo",Q:"quadraticCurveTo"}[s[0]]](...n); }); p.closePath(); return p; }
+const parse = d => { const out = []; const tk = d.trim().split(/\s+/); let i = 0; while(i<tk.length){ const c = tk[i++], n = {M:2,L:2,C:6,Q:4,Z:0}[c]; if(c==="Z") continue; out.push([c, ...tk.slice(i,i+n).map(Number)]); i += n; } return out; };
+
+const PPU = 340, BX = [-1.0, -.12, 1.0, 1.62];       // x0, y0, x1, y1 in dog units (x forward, y up, ground at 0)
+const CW = Math.ceil((BX[2]-BX[0])*PPU), CH = Math.ceil((BX[3]-BX[1])*PPU);
+const dc = document.createElement("canvas"); dc.width = CW; dc.height = CH; const g = dc.getContext("2d");
+const keep = document.createElement("canvas"); keep.width = CW; keep.height = CH; const kg = keep.getContext("2d");
+const dtex = new T.CanvasTexture(dc); dtex.encoding = T.sRGBEncoding; dtex.anisotropy = 8;
+const card = new T.Mesh(new T.PlaneGeometry(BX[2]-BX[0], BX[3]-BX[1]), new T.MeshStandardMaterial({map:dtex, transparent:true, alphaTest:.4, side:T.DoubleSide, roughness:.95}));
+card.position.set((BX[0]+BX[2])/2, (BX[1]+BX[3])/2, 0); card.castShadow = true;
+card.customDepthMaterial = new T.MeshDepthMaterial({depthPacking:T.RGBADepthPacking, map:dtex, alphaTest:.4});
+const dogTilt = new T.Group(); dogTilt.add(card);
+const dogYaw = new T.Group(); dogYaw.add(dogTilt);
+const dog = new T.Group(); dog.add(dogYaw); scene.add(dog);
+
+function base(p, c){ g.save(); g.shadowColor = "rgba(60,35,10,.35)"; g.shadowBlur = 7; g.shadowOffsetX = 3; g.shadowOffsetY = 4;
+  g.fillStyle = "#fffaf0"; g.strokeStyle = "#fffaf0"; g.lineWidth = .026; g.lineJoin = "round"; g.fill(p); g.stroke(p); g.restore(); g.fillStyle = c; g.fill(p); }
+function layer(clip, p, c, sh){ g.save(); if(clip) g.clip(clip); g.shadowColor = "rgba(40,20,5,"+(sh==null?.28:sh)+")"; g.shadowBlur = 5; g.shadowOffsetX = 2; g.shadowOffsetY = 3; g.fillStyle = c; g.fill(p); g.restore(); }
+const ell = (x,y,rx,ry,rot) => { const p = new Path2D(); p.ellipse(x,y,rx,ry,rot||0,0,Math.PI*2); return p; };
+
+// shapes: chihuahua → fennec fox
+const TAIL_C = parse("M -.34 .56 C -.48 .66 -.52 .86 -.4 .94 C -.35 .97 -.3 .93 -.33 .9 C -.43 .84 -.42 .68 -.31 .5");
+const TAIL_F = parse("M -.34 .58 C -.6 .6 -.8 .46 -.88 .24 C -.92 .12 -.82 .06 -.74 .14 C -.64 .3 -.5 .4 -.31 .46");
+const BODY_C = parse("M .3 .6 C .42 .54 .42 .34 .28 .3 C .12 .25 -.18 .27 -.3 .32 C -.43 .36 -.45 .55 -.32 .6 C -.15 .64 .15 .62 .3 .6");
+const BODY_F = parse("M .3 .58 C .42 .52 .41 .33 .27 .29 C .1 .24 -.2 .26 -.32 .31 C -.45 .35 -.46 .54 -.33 .58 C -.15 .62 .15 .6 .3 .58");
+const MUZ_C = parse("M .47 .77 Q .57 .74 .64 .69 Q .67 .65 .63 .63 Q .55 .6 .45 .63");
+const MUZ_F = parse("M .47 .77 Q .6 .73 .76 .67 Q .79 .645 .75 .63 Q .6 .6 .45 .63");
+const HEAD_C = parse("M .27 .72 C .27 .92 .56 .94 .58 .74 C .58 .6 .48 .56 .4 .57 C .32 .58 .27 .63 .27 .72");
+const HEAD_F = parse("M .28 .71 C .29 .87 .54 .89 .57 .73 C .58 .61 .48 .58 .4 .59 C .32 .6 .28 .64 .28 .71");
+
+function earPath(bx0,by0,bx1,by1,len,lean){
+  const tx = (bx0+bx1)/2 - lean, ty = (by0+by1)/2 + len;
+  const p = new Path2D(); p.moveTo(bx0,by0);
+  p.quadraticCurveTo(bx0-.04-lean*.4, by0+len*.6, tx, ty);
+  p.quadraticCurveTo(bx1+.03-lean*.3, by1+len*.45, bx1, by1); p.closePath(); return [p, tx, ty]; }
+
+function leg(px,py,ang,len,wid,c,pawc,soles,burn,dim){
+  g.save(); g.translate(px,py); g.rotate(ang);
+  const p = new Path2D(); p.moveTo(-wid*.75, .05); p.quadraticCurveTo(-wid*.7,-len*.45,-wid*.34,-len+.03); p.lineTo(wid*.36,-len+.03); p.quadraticCurveTo(wid*.62,-len*.45,wid*.7,.05); p.closePath();
+  base(p, c);
+  const paw = ell(.018,-len+.025,wid*.78,.035); base(paw, pawc);
+  if(soles>0){ for(let k=-2;k<=2;k++){ const s = ell(.018+k*wid*.28,-len+.002,wid*.26*soles+.004,.024*soles+.002); layer(null,s,dim?"#e6dccb":"#fffaf0",.15); } }
+  if(burn>0){ g.save(); g.globalAlpha = burn*.85; g.fillStyle = "#8fd8ff"; g.fill(paw); g.restore(); }
+  g.restore(); }
+
+const D = {soles:0, ears:0, coat:0, fox:0, xray:0, heat:0, burn:0, walk:0, walkAmt:0, dig:0, splay:0, pant:0, blink:0, lookUp:0};
+// shapes: beagle → arctic fox
+const BODY_BG = parse("M .3 .62 C .44 .56 .44 .34 .28 .29 C .12 .24 -.2 .26 -.33 .31 C -.47 .35 -.48 .56 -.34 .62 C -.15 .67 .15 .65 .3 .62");
+const BODY_AF = parse("M .3 .6 C .47 .54 .47 .29 .28 .25 C .1 .19 -.23 .21 -.37 .27 C -.54 .34 -.53 .59 -.37 .64 C -.16 .71 .14 .67 .3 .6");
+const TAIL_BG = parse("M -.34 .56 C -.42 .66 -.46 .8 -.44 .94 C -.43 .98 -.38 .98 -.38 .94 C -.38 .8 -.36 .68 -.3 .54");
+const TAIL_AF = parse("M -.34 .6 C -.62 .67 -.88 .52 -.92 .3 C -.95 .13 -.8 .07 -.72 .16 C -.66 .32 -.52 .44 -.31 .48");
+const HEAD_BG = parse("M .26 .72 C .27 .91 .55 .93 .58 .74 C .59 .62 .5 .57 .4 .58 C .31 .59 .26 .64 .26 .72");
+const HEAD_AF = parse("M .27 .71 C .28 .88 .54 .9 .57 .73 C .58 .61 .48 .57 .4 .58 C .32 .59 .27 .64 .27 .71");
+const MUZ_BG = parse("M .47 .77 Q .61 .76 .71 .7 Q .74 .64 .7 .62 Q .57 .6 .45 .63");
+const MUZ_AF = parse("M .47 .77 Q .58 .75 .67 .695 Q .7 .655 .66 .64 Q .56 .61 .45 .63");
+const FLOP = new Path2D("M .35 .87 C .44 .91 .5 .83 .49 .69 C .48 .58 .43 .5 .37 .52 C .3 .55 .3 .7 .32 .8 Z");
+function drawDog(){
+  const f = D.fox, c = D.coat;
+  g.setTransform(1,0,0,1,0,0); g.globalCompositeOperation = "source-over"; g.globalAlpha = 1; g.clearRect(0,0,CW,CH);
+  g.setTransform(PPU,0,0,-PPU,-BX[0]*PPU,BX[3]*PPU);
+  const fur = mix("#c98a4a","#f7f9fb",c), saddle = mix("#2a2420","#e9eef3",c), wht = mix("#f6f1e8","#ffffff",c), legC = mix("#f3ede2","#f7f9fb",c), dimL = mix("#cfc6b8","#d9e1e8",c), earC = mix("#a8682e","#eef2f6",c);
+  const sw = Math.sin(D.walk)*.38*D.walkAmt, dg = D.dig, L = k => k*D.splay;
+  leg(.17,.42, -sw + L(.5) + dg*Math.sin(D.walk*2+1)*.9 - dg*.5, .42,.08, dimL, mix("#d8cfc0","#dde5ec",c), D.soles, D.burn, true);
+  leg(-.22,.42, sw - L(.5), .42,.09, dimL, mix("#d8cfc0","#dde5ec",c), D.soles, D.burn, true);
+  // far ear (fox only, small and round)
+  if(D.ears>0){ const [p] = earPath(.31,.85,.39,.87,.1*D.ears+.001,.02); base(p, mix("#d9e1e8","#d9e1e8",c)); }
+  // tail: the beagle's white-tipped "flag" becomes a huge fluffy fox tail
+  { const tp = mp(TAIL_BG, TAIL_AF, f); base(tp, fur);
+    g.save(); g.clip(tp); g.fillStyle = wht; g.globalAlpha = 1-f; g.fill(ell(-.42,.95,.06,.07)); g.restore();
+    if(f>0){ g.save(); g.clip(tp); g.globalAlpha = .5*f; g.strokeStyle = "rgba(200,215,228,.9)"; g.lineWidth = .01; for(let k=0;k<9;k++){ g.beginPath(); g.moveTo(-.4-k*.06, .5-k*.03); g.lineTo(-.45-k*.06, .42-k*.03); g.stroke(); } g.restore(); } }
+  const body = mp(BODY_BG, BODY_AF, f);
+  const neck = new Path2D(); neck.moveTo(.18,.6); neck.quadraticCurveTo(.26,.76,.36,.82); neck.lineTo(.5,.66); neck.quadraticCurveTo(.42,.5,.34,.38); neck.closePath();
+  base(body, fur); base(neck, fur); g.fillStyle = fur; g.fill(body);
+  layer(body, ell(-.06,.57,.3,.1), saddle, .1);                        // the beagle's black saddle
+  layer(body, ell(.3,.43,.11,.14,.3), wht, .12);
+  layer(body, ell(-.02,.29,.28,.06), wht, .08);
+  if(c>.3){ g.save(); g.clip(body); g.globalAlpha = (c-.3); g.strokeStyle = "rgba(190,205,220,.8)"; g.lineWidth = .008; g.lineCap = "round";
+    for(let k=0;k<40;k++){ const x = -.45 + (k%14)*.065, y = .3 + Math.floor(k/14)*.11 + ((k*7)%5)/60; g.beginPath(); g.moveTo(x,y); g.lineTo(x-.025,y+.035); g.stroke(); } g.restore(); }
+  leg(.23,.42, sw + L(-.5) + dg*Math.sin(D.walk*2)*1.1 - dg*.7, .42,.082, legC, "#f8f4ec", D.soles, D.burn, false);
+  leg(-.27,.42, -sw + L(.6), .42,.095, legC, "#f8f4ec", D.soles, D.burn, false);
+  // head and muzzle
+  const head = mp(HEAD_BG, HEAD_AF, f), muz = mp(MUZ_BG, MUZ_AF, f);
+  base(head, fur); base(muz, fur); g.fillStyle = fur; g.fill(head);
+  layer(muz, ell(.6,.64,.2,.08), wht, .08);
+  layer(head, ell(.47,.8,.025,.1,-.5), wht, .05);                        // white blaze
+  layer(head, ell(.47,.62,.08,.05), wht, .1);
+  const tipX = lerp(.705,.67,f);
+  g.save(); g.fillStyle = "#1c1412"; g.fill(ell(tipX,.665,.028,.022,-.3)); g.fillStyle = "rgba(255,255,255,.55)"; g.fill(ell(tipX-.008,.673,.008,.004)); g.restore();
+  if(D.pant>0){ const tg = new Path2D(); tg.moveTo(.55,.62); tg.quadraticCurveTo(.59,.6-.07*D.pant,.62,.565-.03*D.pant); tg.quadraticCurveTo(.64,.6,.61,.625); tg.closePath(); layer(null,tg,"#ff7d8c",.2); }
+  g.save(); g.strokeStyle = "#1c1412"; g.lineWidth = .011; g.lineCap = "round"; g.beginPath(); g.moveTo(tipX-.03,.635); g.quadraticCurveTo(.6,.605,.53,.625); g.stroke(); g.restore();
+  // eye: big brown beagle eye → a dark, bright fox eye
+  const ex = lerp(.475,.48,f), ey = .75, er = lerp(.044,.036,f);
+  if(D.blink>.5){ g.save(); g.strokeStyle = "#1c1412"; g.lineWidth = .013; g.lineCap = "round"; g.beginPath(); g.moveTo(ex-er,ey); g.quadraticCurveTo(ex,ey-er*.6,ex+er,ey); g.stroke(); g.restore(); }
+  else { layer(null, ell(ex,ey,er,er), "#1a1210", .2); g.fillStyle = mix("#7a4a20","#2a2a3a",f); g.fill(ell(ex+.008,ey+.002,er*.62,er*.62));
+    g.fillStyle = "#0d0909"; g.fill(ell(ex+.011,ey+.002,er*.36,er*.36)); g.fillStyle = "#fff"; g.fill(ell(ex+er*.38,ey+er*.4,er*.28,er*.28)); g.fill(ell(ex-er*.2,ey-er*.35,er*.12,er*.12)); }
+  layer(head, ell(.43,.69,.035,.02), "rgba(255,150,170,.35)", 0);
+  // ears: long floppy beagle ear shrinks away; a small round fox ear pops up
+  if(D.ears<1){ g.save(); g.translate(.38,.86); g.scale(1-D.ears*.95, 1-D.ears*.98); g.translate(-.38,-.86); base(FLOP, earC); g.restore(); }
+  if(D.ears>0){ const [p] = earPath(.37,.86,.47,.88,.12*D.ears+.001,.02); base(p, mix("#eef2f6","#f4f7fa",c)); const [pi] = earPath(.39,.87,.45,.885,.08*D.ears+.001,.02); layer(p, pi, "#f2c9cf", .1); }
+  // cold: blue tint
+  if(D.heat>0){ g.save(); g.globalCompositeOperation = "source-atop"; g.globalAlpha = D.heat*.32; g.fillStyle = "#5ab0ff"; g.fillRect(-2,-1,4,4); g.restore(); }
+  g.setTransform(1,0,0,1,0,0);
+  kg.clearRect(0,0,CW,CH); kg.drawImage(dc,0,0);
+  g.globalCompositeOperation = "multiply"; g.globalAlpha = .4; g.fillStyle = g.createPattern(grain,"repeat"); g.fillRect(0,0,CW,CH);
+  g.globalAlpha = 1; g.globalCompositeOperation = "destination-in"; g.drawImage(keep,0,0); g.globalCompositeOperation = "source-over";
+  dtex.needsUpdate = true;
+}
+
+const M3 = (c, r=.75, o={}) => new T.MeshStandardMaterial(Object.assign({color:col(c), roughness:r}, o));
+
+// ── the cargo plane it gets dropped from (toy-like, low-poly) ──
+const cargo = new T.Group(); scene.add(cargo);
+{ const bodyM = M3("#f4ead6",.6), redM = M3("#d8402e",.55), darkM = M3("#2b2340",.5), glassM = M3("#8fd3f4",.2,{metalness:.2});
+  const fus = new T.Mesh(new T.CylinderGeometry(.34,.28,2.6,24), bodyM); fus.rotation.z = Math.PI/2; fus.castShadow = true; cargo.add(fus);
+  const nose = new T.Mesh(new T.SphereGeometry(.34,24,16), bodyM); nose.scale.set(.8,1,1); nose.position.x = 1.3; cargo.add(nose);
+  const tailc = new T.Mesh(new T.ConeGeometry(.28,.8,24), bodyM); tailc.rotation.z = Math.PI/2; tailc.position.x = -1.7; cargo.add(tailc);
+  const stripe = new T.Mesh(new T.CylinderGeometry(.345,.31,1.6,24,1,true), redM); stripe.rotation.z = Math.PI/2; stripe.position.x = .1; stripe.scale.set(1,1,1); cargo.add(stripe);
+  const wing = new T.Mesh(new T.BoxGeometry(.7,.06,3.6), bodyM); wing.position.set(.2,.05,0); wing.castShadow = true; cargo.add(wing);
+  [-1,1].forEach(s=>{ const tip = new T.Mesh(new T.BoxGeometry(.7,.065,.3), redM); tip.position.set(.2,.05,s*1.7); cargo.add(tip); });
+  const tp = new T.Mesh(new T.BoxGeometry(.4,.05,1.3), bodyM); tp.position.set(-1.85,.12,0); cargo.add(tp);
+  const fin = new T.Mesh(new T.BoxGeometry(.5,.6,.05), redM); fin.position.set(-1.85,.4,0); cargo.add(fin);
+  for(let k=0;k<5;k++){ const w = new T.Mesh(new T.SphereGeometry(.07,12,8), glassM); w.scale.set(1,1,.3); w.position.set(.9-k*.35,.12,.33); cargo.add(w); }
+  const cock = new T.Mesh(new T.SphereGeometry(.2,16,12), glassM); cock.scale.set(1.1,.7,1.3); cock.position.set(1.15,.2,0); cargo.add(cock);
+  cargo.props = [];
+  [[1.62,0,0],[.6,0,1.0],[.6,0,-1.0]].forEach(([x,y,z])=>{ const hub = new T.Group(); hub.position.set(x,y,z);
+    if(z){ const eng = new T.Mesh(new T.CylinderGeometry(.13,.15,.5,16), darkM); eng.rotation.z = Math.PI/2; eng.position.x = -.25; hub.add(eng); }
+    const blade = new T.Mesh(new T.BoxGeometry(.03,.9,.08), darkM); hub.add(blade); const b2 = blade.clone(); b2.rotation.x = Math.PI/2; hub.add(b2);
+    cargo.add(hub); cargo.props.push(hub); });
+  cargo.hatch = new T.Mesh(new T.BoxGeometry(.5,.04,.4), redM); cargo.hatch.position.set(-.2,-.32,0); cargo.add(cargo.hatch); }
+cargo.visible = false;
+// ── the plane's own story: it sputters, trails smoke, nosedives and crashes behind the dunes; the pilot parachutes down at the end ──
+const smokeM = () => new T.MeshStandardMaterial({color:col("#3a3438"), transparent:true, opacity:.6, roughness:1, depthWrite:false});
+const trail = []; for(let k=0;k<34;k++){ const m = new T.Mesh(new T.SphereGeometry(.18,10,8), smokeM()); m.visible = false; scene.add(m); trail.push(m); }
+const fire = []; for(let k=0;k<14;k++){ const m = new T.Mesh(new T.SphereGeometry(.5,14,10), new T.MeshBasicMaterial({color:col(k%3?"#ff8a2a":"#ffd24a"), transparent:true, opacity:1, depthWrite:false})); m.visible = false; scene.add(m); fire.push(m); }
+const column = []; for(let k=0;k<26;k++){ const m = new T.Mesh(new T.SphereGeometry(.4,10,8), smokeM()); m.visible = false; scene.add(m); column.push(m); }
+const CRASH_T = 8.85, CRASH = new T.Vector3(-1.7, .2, -14);
+function planeBG(tt){            // the background flight, 3.0 s → CRASH_T
+  const u = clamp((tt-3.0)/(CRASH_T-3.0));
+  return [lerp(3.6, CRASH.x, u) + .4*Math.sin(u*8)*(1-u), lerp(5.6, CRASH.y, Math.pow(u,2.2)), CRASH.z, u]; }
+// the pilot under a parachute
+const chute = new T.Group(); scene.add(chute); chute.visible = false;
+{ const dome = new T.Mesh(new T.SphereGeometry(.55,20,10,0,Math.PI*2,0,Math.PI/2), new T.MeshStandardMaterial({color:col("#d8402e"), roughness:.7, side:T.DoubleSide})); dome.scale.y = .6; dome.position.y = 1.1; chute.add(dome);
+  const stripe = new T.Mesh(new T.SphereGeometry(.555,20,10,0,Math.PI*2,Math.PI*.18,Math.PI*.12), new T.MeshStandardMaterial({color:col("#fffaf0"), roughness:.7, side:T.DoubleSide})); stripe.scale.y = .6; stripe.position.y = 1.1; chute.add(stripe);
+  [[.5,0],[-.5,0],[0,.5],[0,-.5]].forEach(([x,z])=>{ const l = new T.Mesh(new T.CylinderGeometry(.006,.006,1.0,4), new T.MeshBasicMaterial({color:0x3a3046})); l.position.set(x*.5,.62,z*.5); l.rotation.set(z*.9,0,-x*.9); chute.add(l); });
+  const pb = new T.Mesh(new T.CylinderGeometry(.09,.1,.3,12), new T.MeshStandardMaterial({color:col("#7a5a3a"), roughness:.8})); pb.position.y = .15; chute.add(pb);
+  const ph = new T.Mesh(new T.SphereGeometry(.09,14,10), new T.MeshStandardMaterial({color:col("#f2c9a0"), roughness:.7})); ph.position.y = .37; chute.add(ph);
+  const gog = new T.Mesh(new T.BoxGeometry(.05,.04,.17), new T.MeshStandardMaterial({color:col("#3a3046"), roughness:.4})); gog.position.set(.07,.39,0); chute.add(gog); }
+function updateCrash(tn){
+  // the plane: intro pass (handled by the intro), then the background flight
+  if(tn >= 3.0 && tn < CRASH_T){ const [x,y,z,u] = planeBG(tn); cargo.visible = true; cargo.position.set(x,y,z); cargo.scale.setScalar(.6);
+    cargo.rotation.set(.25*Math.sin(tn*2.3), Math.PI, -(.05 + .75*u*u)); cargo.props.forEach((p,k)=>p.rotation.x = tn*(k===1 && u>.5 ? 8 : 60)); }
+  // the smoke trail behind it
+  trail.forEach((m,k)=>{ const tt = tn - k*.13; const on = tn >= 3.0 && tt >= 3.0 && tt < CRASH_T && tn < CRASH_T + 1.2; m.visible = on; if(!on) return;
+    const [x,y,z,u] = planeBG(tt); const age = tn - tt; m.position.set(x + .6 + age*.15, y + .05 + age*.25, z); m.scale.setScalar(.25 + age*.5 + u*.35); m.material.opacity = Math.max(0, .4*(1 - age/4.5)*(tn < CRASH_T ? 1 : 1-(tn-CRASH_T)/1.2)); });
+  // the fireball
+  fire.forEach((m,k)=>{ const a = tn - CRASH_T - k*.02, on = a > 0 && a < 1.1; m.visible = on; if(!on) return; const dir = k/fire.length*Math.PI*2;
+    m.position.set(CRASH.x + Math.cos(dir)*a*1.6, CRASH.y + .3 + Math.abs(Math.sin(dir*1.7))*a*1.8, CRASH.z + Math.sin(dir)*.5); m.scale.setScalar(.4 + 2.2*Math.min(1,a*3)); m.material.opacity = Math.max(0, 1 - a/1.1); });
+  // the smoke column that keeps rising from the wreck
+  column.forEach((m,k)=>{ const a = tn - CRASH_T - .2; if(a <= 0){ m.visible = false; return; } const ph = (a*.22 + k/column.length)%1; const born = a*.22 > k/column.length*.6;
+    m.visible = born; if(!born) return; m.position.set(CRASH.x + ph*1.4 + Math.sin(k)*.3, CRASH.y + .4 + ph*6.5, CRASH.z); m.scale.setScalar(.8 + ph*2.6); m.material.opacity = .55*(1-ph); });
+  // the pilot floats down at the reveal
+  const pu = clamp((tn-29.4)/4.0); chute.visible = tn > 29.4; if(chute.visible){ chute.position.set(lerp(-1.1,-1.5,pu) + .15*Math.sin(tn*1.6), lerp(2.5,1.25,pu), -6); chute.rotation.z = .12*Math.sin(tn*1.6); }
+}
+
+// ── extras: junk falls out of the plane, a "?" mystery crate, and the dog's double-take at the crash ──
+const XM = (c, r=.6, o={}) => new T.MeshStandardMaterial(Object.assign({color:col(c), roughness:r}, o));
+const mk = (geo, mat, x=0, y=0, z=0) => { const m = new T.Mesh(geo, mat); m.position.set(x,y,z); m.castShadow = m.receiveShadow = true; return m; };
+// the junk: each falls from the plane at `rel`, lands at (x, z) at `land`, then does its gag
+function suitcase(){ const g = new T.Group(); const base = mk(new T.BoxGeometry(.5,.16,.34), XM("#8a5a34",.7), 0,.08,0); g.add(base);
+  const lidP = new T.Group(); lidP.position.set(-.25,.16,0); const lid = mk(new T.BoxGeometry(.5,.08,.34), XM("#9a6a3c",.7), .25,.04,0); lidP.add(lid);
+  const handle = mk(new T.TorusGeometry(.05,.012,8,16,Math.PI), XM("#3a2a1a",.5), .25,.1,0); lidP.add(handle); g.add(lidP); g.lid = lidP;
+  g.clothes = ["#ff6b4a","#34d8ec","#ffd24a","#8a4a8a"].map((c,k)=>{ const m = mk(new T.BoxGeometry(.16,.03,.12), XM(c,.9), 0,.14,0); m.visible = false; g.add(m); return m; }); return g; }
+function beachball(){ const g = new T.Group(); const c = document.createElement('canvas'); c.width = 256; c.height = 128; const x = c.getContext('2d'); ['#ff6b4a','#fffaf0','#34d8ec','#fffaf0','#ffd24a','#fffaf0'].forEach((cc,i)=>{ x.fillStyle = cc; x.fillRect(i*256/6,0,256/6+1,128); });
+  const tx = new T.CanvasTexture(c); tx.encoding = T.sRGBEncoding; g.add(mk(new T.SphereGeometry(.15,24,16), new T.MeshStandardMaterial({map:tx, roughness:.35}), 0,.15,0)); return g; }
+function chicken(){ const g = new T.Group(); const y = XM("#ffd84a",.5);
+  g.add(mk(new T.SphereGeometry(.12,20,14), y, 0,.1,0)); g.children[0].scale.set(1.5,.8,.8);
+  const neck = mk(new T.CylinderGeometry(.035,.05,.22,12), y, .16,.22,0); neck.rotation.z = -.5; g.add(neck);
+  g.add(mk(new T.SphereGeometry(.06,14,10), y, .23,.33,0));
+  const comb = mk(new T.SphereGeometry(.035,10,8), XM("#e0302a",.6), .22,.4,0); comb.scale.set(1.3,.8,.5); g.add(comb);
+  const beak = mk(new T.ConeGeometry(.025,.08,10), XM("#ff8a2a",.5), .3,.33,0); beak.rotation.z = -Math.PI/2; g.add(beak);
+  [.02,-.02].forEach(z=>g.add(mk(new T.SphereGeometry(.01,8,6), XM("#111",.3), .25,.35,z*2.4))); return g; }
+function toaster(){ const g = new T.Group(); const body = mk(new T.BoxGeometry(.3,.2,.18), XM("#c9ced6",.25,{metalness:.6}), 0,.1,0); g.add(body);
+  g.add(mk(new T.BoxGeometry(.04,.06,.02), XM("#3a3046",.5), .12,.12,.1));
+  g.toast = [-.05,.05].map(x=>{ const t = mk(new T.BoxGeometry(.03,.14,.13), XM("#d9a35a",.9), x,.16,0); g.add(t); return t; }); return g; }
+function bowling(){ const g = new T.Group(); const b = mk(new T.SphereGeometry(.13,24,18), XM("#1d1830",.15,{metalness:.2}), 0,.13,0); g.add(b);
+  [[.06,.22,.05],[.1,.2,-.02],[.04,.24,-.05]].forEach(([x,y,z])=>g.add(mk(new T.SphereGeometry(.018,8,6), XM("#000",.9), x,y,z))); return g; }
+const JUNK = [
+  {o:suitcase(), rel:.95, land:1.8, x:-.85, z:-.7, spin:5, gag:"burst"},
+  {o:beachball(),  rel:1.05, land:2.1, x:.15, z:-1.6, spin:7, gag:"squeak"},
+  {o:toaster(),  rel:1.15, land:2.4, x:1.7, z:-1.5, spin:6, gag:"toast"},
+  {o:bowling(),  rel:1.25, land:2.7, x:-.6, z:.05, spin:3, gag:"roll"},
+];
+JUNK.forEach(j=>{ scene.add(j.o); j.o.visible = false; j.o.scale.setScalar(1.7); });
+const JS = 1.7;
+// the mystery crate
+const crate = new T.Group(); scene.add(crate); crate.visible = false;
+{ const c = document.createElement("canvas"); c.width = c.height = 256; const g = c.getContext("2d");
+  g.fillStyle = "#b07a42"; g.fillRect(0,0,256,256); g.strokeStyle = "#7a4e28"; g.lineWidth = 10; g.strokeRect(10,10,236,236);
+  g.beginPath(); g.moveTo(10,10); g.lineTo(246,246); g.stroke(); for(let y=64;y<256;y+=64){ g.lineWidth = 3; g.beginPath(); g.moveTo(10,y); g.lineTo(246,y); g.stroke(); }
+  g.fillStyle = "#fffaf0"; g.beginPath(); g.arc(128,128,62,0,Math.PI*2); g.fill(); g.lineWidth = 6; g.strokeStyle = "#1d1830"; g.stroke();
+  g.fillStyle = "#ff6b4a"; g.font = "700 110px Fredoka, sans-serif"; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText("?",128,136);
+  const tx = new T.CanvasTexture(c); tx.encoding = T.sRGBEncoding; crate.tex = tx; crate.canvas = c;
+  const mat = new T.MeshStandardMaterial({map:tx, roughness:.85});
+  crate.scale.setScalar(1.3); crate.box = mk(new T.BoxGeometry(.5,.5,.5), mat, 0,.25,0); crate.add(crate.box);
+  crate.lid = mk(new T.BoxGeometry(.54,.06,.54), XM("#9a6a3c",.8), 0,.53,0); crate.add(crate.lid);
+  // inside: a pair of giant fake fennec ears on a headband
+  const ears = new T.Group(); ears.visible = false; crate.add(ears); crate.ears = ears;
+  const band = mk(new T.TorusGeometry(.18,.025,10,24,Math.PI), XM("#c9ced6",.3,{metalness:.5}), 0,0,0); ears.add(band);
+  [-1,1].forEach(s=>{ const muff = mk(new T.SphereGeometry(.09,18,12), XM("#ff9ac0",1), s*.18,0,0); muff.scale.z = .6; ears.add(muff); });
+  if(false) [-1,1].forEach(s=>{ const e = mk(new T.ConeGeometry(.12,.42,20), XM("#ecd0a0",.7), s*.16,.28,0); e.scale.z = .35; e.rotation.z = -s*.25; ears.add(e);
+    const ei = mk(new T.ConeGeometry(.08,.32,20), XM("#f7d2bd",.7), s*.16,.26,.02); ei.scale.z = .3; ei.rotation.z = -s*.25; ears.add(ei); }); }
+const CRATE = {rel:.9, land:2.0, x:-.55, z:-2.0}, CRATE_OPEN = 31.0;
+function fallPos(j, tn){       // from the plane's hatch to the landing spot, with a spin
+  const px = -4.6 + 6.1*j.rel - .2, py = 4.6 - .35, u = clamp((tn-j.rel)/(j.land-j.rel));
+  return [lerp(px, j.x, u), py*(1-u*u), lerp(-.2, j.z, u), u]; }
+function updateExtras(tn){
+  JUNK.forEach((j,k)=>{ const o = j.o; o.visible = tn >= j.rel; if(!o.visible) return;
+    if(tn < j.land){ const [x,y,z] = fallPos(j, tn); o.position.set(x,y,z); o.rotation.set(tn*j.spin*.7, tn*j.spin*.4, tn*j.spin); return; }
+    const a = tn - j.land, hop = a < .35 ? .25*4*(a/.35)*(1-a/.35) : 0;
+    o.position.set(j.x, hop, j.z); o.rotation.set(0, .4*k, a < .35 ? .3*(1-a/.35)*Math.sin(a*30) : 0);
+    if(j.gag==="burst"){ const u = clamp(a/.25); o.lid.rotation.z = -1.9*back(u)*.9; o.clothes.forEach((c,i)=>{ c.visible = a>0; const v = clamp(a/.6), dir = i/4*Math.PI*2+.5;
+        c.position.set(Math.cos(dir)*.35*v, .14 + .5*4*v*(1-v), Math.sin(dir)*.3*v); c.rotation.set(v*6+i, v*3, v*5); }); }
+    if(j.gag==="squeak"){ o.scale.set(JS, JS*(a < .25 ? 1 - .35*Math.sin(a/.25*Math.PI) : 1), JS); }
+    if(j.gag==="toast"){ o.toast.forEach((t,i)=>{ const v = clamp((a-.15)/.5); t.position.y = .16 + .45*4*v*(1-v) + (v>=1 ? .0 : 0); t.rotation.z = v*(i?3:-3); t.position.x = (i?.05:-.05) + (i?1:-1)*.15*v; }); }
+    if(j.gag==="roll"){ const r = clamp(a/1.4); o.position.x = j.x - .55*ease(r); o.rotation.z = 4.2*ease(r); }
+  });
+  // the crate: falls, thuds, sits; at the reveal the lid blows off and the fake ears pop up
+  crate.visible = tn >= CRATE.rel;
+  if(crate.visible){
+    if(tn < CRATE.land){ const [x,y,z] = fallPos(CRATE, tn); crate.position.set(x,y,z); crate.rotation.set(tn*3, tn*2, tn*4); }
+    else { const a = tn - CRATE.land; crate.position.set(CRATE.x, 0, CRATE.z); crate.rotation.set(0, .5 + (tn>CRATE_OPEN-.6 && tn<CRATE_OPEN ? .06*Math.sin(tn*60) : 0), a<.3 ? .15*Math.sin(a*40)*(1-a/.3) : 0); }
+    const o = clamp((tn-CRATE_OPEN)/.6);
+    crate.lid.position.set(-.9*o, .53 + 1.6*4*o*(1-o)*.6 + (o>=1 ? -.5 : 0)*0, 0); crate.lid.rotation.z = o*4;
+    if(o>=1){ crate.lid.position.set(-.75, .03, .1); crate.lid.rotation.set(0,0,.1); }
+    crate.ears.visible = tn > CRATE_OPEN; const e = clamp((tn-CRATE_OPEN)/.5); crate.ears.position.y = .3 + .45*back(e); crate.ears.rotation.y = (1-e)*3;
+  }
+}
+// dog's double-take at the crash: it turns to face the explosion for a second
+const LOOK = [8.9, 10.15];
+const lookFlip = tn => (tn > LOOK[0] && tn < LOOK[1]) ? -1 : 1;
+
+// the jackal: a dark paper silhouette on the ridge
+const jc = document.createElement("canvas"); jc.width = 560; jc.height = 460;
+{ const x = jc.getContext("2d"); x.setTransform(280,0,0,-280,280*1.0,460); // units: x -1..1, y 0..1.64
+  const p = new Path2D("M .62 1.05 L .58 1.3 L .5 1.1 L .44 1.28 L .4 1.06 C .3 1.0 .3 .9 .34 .82 C .2 .78 -.3 .8 -.5 .82 C -.7 .8 -.9 .62 -.98 .44 C -.9 .5 -.75 .62 -.62 .66 C -.64 .5 -.64 .3 -.62 .04 L -.54 .04 L -.5 .44 L -.4 .6 C -.2 .58 .1 .58 .22 .6 L .24 .04 L .32 .04 L .36 .62 C .42 .72 .5 .84 .62 .86 C .74 .88 .88 .86 .94 .82 C .95 .88 .8 .98 .62 1.05 Z");
+  x.shadowColor = "rgba(255,40,20,.9)"; x.shadowBlur = 0; x.lineWidth = .05; x.strokeStyle = "#ff3b2e"; x.lineJoin = "round"; x.stroke(p);
+  x.fillStyle = "#4a3426"; x.fill(p); x.fillStyle = "#ffcf3a"; x.beginPath(); x.ellipse(.6,.96,.03,.022,0,0,Math.PI*2); x.fill(); }
+const jt = new T.CanvasTexture(jc); jt.encoding = T.sRGBEncoding;
+const jackal = new T.Mesh(new T.PlaneGeometry(2, 1.64), new T.MeshStandardMaterial({map:jt, transparent:true, alphaTest:.3, side:T.DoubleSide, roughness:1}));
+jackal.castShadow = true; jackal.customDepthMaterial = new T.MeshDepthMaterial({depthPacking:T.RGBADepthPacking, map:jt, alphaTest:.3});
+const jg = new T.Group(); jackal.position.y = .82; jg.add(jackal); scene.add(jg);
+
+// ── timeline ──────────────────────────────────────────────────────
+const TOTAL = 34.0;
+// the script: [start, end, text]. Words light up one at a time.
+// the voiceover (ElevenLabs, "Roger"): line timings measured from its pauses
+// version C: a tighter 23.6 s cut that opens mid-action, re-using lines of the same voiceover
+// the voiceover (ElevenLabs, "Roger"): line timings measured from its pauses
+const LINES = [
+  [0.0,1.3,"What if a little Beagle"],[1.3,2.65,"got dropped in the Arctic?"],
+  [3.21,5.14,"Its paws would freeze to the ice."],[5.71,7.5,"So fur grows under its feet,"],[7.71,8.72,"like fuzzy slippers."],
+  [9.24,12.08,"But its big floppy ears lose heat fast."],[12.5,14.24,"So they shrink small and round,"],[14.52,15.65,"like built-in earmuffs."],
+  [16.2,18.24,"But now it sticks out on the snow."],[18.69,20.62,"So its coat turns pure white,"],[20.87,21.65,"like a snowsuit."],
+  [22.22,23.35,"But there's nothing to eat."],[23.85,25.61,"So its hearing gets so sharp,"],[25.88,27.75,"it can hear a lemming under the snow…"],[28.29,29.01,"and pounce!"],
+  [29.57,30.53,"And just like that…"],[30.94,32.13,"your Beagle became"],[32.26,33.35,"an ARCTIC FOX."],
+];
+// the picture was timed for a 36.4 s cut; this maps voiceover time → picture time so every beat lands on its line
+const WARP = [[0,3.95],[3.0,4.8],[3.21,4.85],[5.6,5.55],[8.72,8.7],[9.24,8.9],[12.08,10.5],[12.5,10.7],[15.65,13.5],[16.2,13.7],[18.24,15.1],[18.69,15.15],[21.65,18.1],
+  [21.6501,23.12],[22.22,23.25],[23.85,23.6],[27.9,24.85],[28.29,24.95],[29.0,25.9],[29.57,26.6],[30.94,28.7],[32.26,30.2],[33.6,32.4],[34.0,32.55]];
+function warp(tn){ for(let k=1;k<WARP.length;k++){ const [n1,o1] = WARP[k], [n0,o0] = WARP[k-1]; if(tn<=n1) return o0 + (o1-o0)*(tn-n0)/(n1-n0); } return 36.4; }
+const HOT = /^(beagle|arctic\?|freeze|ice\.|fur|slippers\.|floppy|heat|fast\.|shrink|earmuffs\.|sticks|snow\.|white,|snowsuit\.|nothing|eat\.|hearing|sharp,|lemming|pounce!|arctic|fox\.)$/i;
+const WORDS = []; LINES.forEach(([a,b,txt],li)=>{ const ws = txt.split(" "); const tot = ws.reduce((s,w)=>s+w.length+3,0); let acc = a;
+  ws.forEach(w=>{ const d = (b-a)*(w.length+3)/tot; WORDS.push({t:acc, e:acc+d, w, li}); acc += d; }); });
+
+const cams = portrait ? {
+  wide:[ .1,.95,3.7,  .08,.62,0], paws:[ .3,.55,2.7, .1,.42,0], head:[.6,1.15,3.0, .25,.92,0], body:[.0,.9,3.4, -.02,.62,0], jack:[ .55,1.05,4.6, .65,.55,0], low:[.7,1.0,4.6, .65,.62,0], fall:[.1,1.05,3.9, .05,.74,0]
+} : {
+  wide:[ .1,.95,3.9,  .08,.6,0], paws:[ .3,.55,2.9, .1,.4,0], head:[.6,1.15,3.3, .25,.88,0], body:[.05,.8,3.3, -.05,.55,0], jack:[ .55,1.05,4.8, .65,.55,0], low:[.7,1.0,4.8, .65,.6,0], fall:[.1,1.1,4.2, .05,.72,0]
+};
+const CAMK = [[0,"fall"],[1.2,"wide"],[3.4,"wide"],[4.0,"paws"],[8.6,"paws"],[9.2,"wide"],[10.3,"wide"],[10.8,"head"],[13.4,"head"],[14.0,"wide"],[18.1,"wide"],[18.8,"body"],[22.9,"body"],[23.5,"jack"],[28.4,"jack"],[28.9,"low"],[32.6,"low"]];
+function camAt(t){ let a = CAMK[0], b = CAMK[0]; for(let k=0;k<CAMK.length;k++){ if(CAMK[k][0]<=t){ a = CAMK[k]; b = CAMK[k+1]||a; } }
+  const span = b[0]-a[0], u = span>0 ? ease(clamp((t-a[0])/Math.min(span,.7))) : 0; const A = cams[a[1]], B = cams[b[1]];
+  const v = A.map((x,i)=>lerp(x,B[i],u)); const dr = Math.sin(t*.35)*.06;
+  camera.position.set(v[0]+dr, v[1], v[2]); camera.fov = 40; camera.updateProjectionMatrix(); camera.lookAt(v[3]+dr*.5, v[4], v[5]); }
+
+const scr = new T.Vector3();
+function toScreen(x,y,z){ scr.set(x,y,z).project(camera); return [(scr.x*.5+.5)*100, (-scr.y*.5+.5)*100]; }
+function dogPt(x,y){ const v = new T.Vector3(x - (BX[0]+BX[2])/2, y - (BX[1]+BX[3])/2, 0); card.localToWorld(v); return toScreen(v.x,v.y,v.z); }
+
+// ── overlays ──────────────────────────────────────────────────────
+const logo = "http://localhost:8765/ART/logo-3d.png?v=dog2", badge = "http://localhost:8765/ART/badge.png?v=dog2";
+const brand = '';   // no logo tag in the video
+function captions(t){
+  const cur = WORDS.findIndex(w=>t>=w.t && t<w.e+ (w===WORDS[WORDS.length-1]?1.2:0));
+  let k = cur; if(k<0){ // between words: keep the line that just finished for a moment
+    for(let j=WORDS.length-1;j>=0;j--) if(WORDS[j].e<=t && t-WORDS[j].e<.35){ k = j; break; } }
+  if(k<0) return "";
+  const li = WORDS[k].li, ws = WORDS.filter(w=>w.li===li);
+  const longest = Math.max(...ws.map(w=>w.w.length)), fit = Math.min(1, 12/longest);
+  let h = '<div class="capbox" style="top:'+(portrait?69:73)+'%;font-size:'+((portrait?2.55:2.05)*fit).toFixed(3)+'em">';
+  ws.forEach(w=>{ const on = t>=w.t, now = w===WORDS[k] && t<w.e+.05, pop = now ? 1+.12*Math.sin(clamp((t-w.t)/.18)*Math.PI) : 1;
+    const c = now ? "#ffd84a" : (HOT.test(w.w) && on ? "#7fe8ff" : "#fff");
+    h += '<span class="w" style="color:'+c+';opacity:'+(on?1:.0)+';transform:scale('+pop.toFixed(3)+')">'+w.w+'</span>'; });
+  return h + '</div>';
+}
+// a status label that pops in and out: kind "bad" or "good"
+function hud(t, a, b, text, kind, top, size){
+  if(t<a || t>b) return ""; const i = clamp((t-a)/.25), o = clamp((b-t)/.2), s = back(i)*o;
+  return '<div class="hud '+kind+'" style="top:'+top+'%;font-size:'+(size||1.5)+'em;transform:translateX(-50%) scale('+s.toFixed(3)+') rotate('+(kind==="good"?-2:2)+'deg);opacity:'+o.toFixed(2)+'">'+text+'</div>';
+}
+const svgThermo = c => '<svg viewBox="0 0 20 40" style="height:1.1em"><rect x="7" y="2" width="6" height="26" rx="3" fill="#fff" stroke="#1d1830" stroke-width="2"/><circle cx="10" cy="31" r="7" fill="'+c+'" stroke="#1d1830" stroke-width="2"/><rect x="8.5" y="10" width="3" height="20" fill="'+c+'"/></svg>';
+const svgDrop = c => '<svg viewBox="0 0 20 26" style="height:1em"><path d="M10 1 C6 9 2 13 2 17 A8 8 0 0 0 18 17 C18 13 14 9 10 1 Z" fill="'+c+'" stroke="#1d1830" stroke-width="2"/></svg>';
+function marker(xy, html, size, extra){ return '<div class="mk" style="left:'+xy[0].toFixed(2)+'%;top:'+xy[1].toFixed(2)+'%;font-size:'+(size||1)+'em;'+(extra||'')+'">'+html+'</div>'; }
+function xMark(xy, s){ return marker(xy,'<svg viewBox="0 0 40 40" style="width:2.1em;transform:scale('+s.toFixed(3)+')"><circle cx="20" cy="20" r="17" fill="#ff3b2e" stroke="#fff" stroke-width="4"/><path d="M13 13 L27 27 M27 13 L13 27" stroke="#fff" stroke-width="5" stroke-linecap="round"/></svg>'); }
+function sparkles(xy, u, n, c, spread){
+  if(u<=0 || u>=1) return ""; let h = "";
+  for(let k=0;k<n;k++){ const a = k/n*Math.PI*2 + k*.7, r = (spread||9)*ease(u)*(0.6+((k*7)%5)/10), s = Math.sin(u*Math.PI);
+    h += marker([xy[0]+Math.cos(a)*r*(H/W>1?1:H/W), xy[1]+Math.sin(a)*r*(W/H<1?W/H:1)], '<svg viewBox="0 0 20 20" style="width:1.3em;transform:scale('+s.toFixed(3)+') rotate('+(u*180+k*40)+'deg)"><path d="M10 0 L12.5 7.5 L20 10 L12.5 12.5 L10 20 L7.5 12.5 L0 10 L7.5 7.5 Z" fill="'+(c||"#fff3a0")+'" stroke="#1d1830" stroke-width="1"/></svg>'); }
+  return h; }
+function swirls(xy, a, t, r){ if(a<=0) return ""; let h = "";
+  for(let k=0;k<5;k++){ const ang = k*1.26 + t*1.8, rr = (r||13)*(1+.15*Math.sin(t*3+k));
+    h += marker([xy[0]+Math.cos(ang)*rr*(portrait?1:.6), xy[1]+Math.sin(ang)*rr*(portrait?.56:.6)], '<svg viewBox="0 0 40 40" style="width:2.2em;opacity:'+a.toFixed(2)+';transform:rotate('+(t*200+k*70)+'deg)"><path d="M20 6 C30 6 34 16 28 22 C23 27 15 24 16 18 C17 14 22 14 23 17" fill="none" stroke="#ff3b2e" stroke-width="4" stroke-linecap="round"/></svg>'); }
+  return h; }
+function airflow(xy, a, t){ if(a<=0) return ""; let h = "";
+  for(let k=0;k<4;k++){ const ph = (t*1.2 + k/4)%1, dx = -2 - ph*9 + k*1.5, dy = -3 - ph*12 - k*1.5;
+    h += marker([xy[0]+dx, xy[1]+dy], '<svg viewBox="0 0 60 20" style="width:3em;opacity:'+(a*Math.sin(ph*Math.PI)).toFixed(2)+';transform:rotate(-60deg)"><path d="M2 10 C12 2 20 18 30 10 C40 2 48 18 58 10" fill="none" stroke="#34d8ec" stroke-width="5" stroke-linecap="round"/></svg>'); }
+  return h; }
+function reticle(xy, a, t){ if(a<=0) return ""; const s = 1 + .5*(1-clamp(a*1.3));
+  return marker(xy,'<svg viewBox="0 0 100 100" style="width:9em;opacity:'+a.toFixed(2)+';transform:scale('+s.toFixed(3)+') rotate('+(t*40)+'deg)"><circle cx="50" cy="50" r="40" fill="none" stroke="#ff3b2e" stroke-width="5" stroke-dasharray="20 9"/><circle cx="50" cy="50" r="5" fill="#ff3b2e"/><path d="M50 2 V22 M50 78 V98 M2 50 H22 M78 50 H98" stroke="#ff3b2e" stroke-width="5"/></svg>'); }
+
+// ── the frame ─────────────────────────────────────────────────────
+function renderAt(tn){
+  const t = warp(tn);
+  // reset the puppet
+  Object.assign(D, {soles:ramp(t,5.6,6.4), ears:ramp(t,10.7,11.7), coat:ramp(t,15.2,16.3), fox:ramp(t,26.2,28.6), xray:0, heat:0, burn:0, walk:t*9, walkAmt:0, dig:0, splay:0, pant:0, blink:0});
+  D.blink = ((t*1000|0)%3700 < 120) ? 1 : 0;
+  let dx = 0, dy = 0, tilt = 0, sq = 1, sink = 0;
+  // drop from the sky and land with a squash
+  if(t<0.75){ const u = t/0.75; dy = 1.5*(1-u*u); D.splay = 1; tilt = .25*(1-u); }
+  else if(t<1.1){ const u = (t-.75)/.35; sq = 1 - .18*Math.sin(u*Math.PI); }
+  // hot paws: hopping from foot to foot
+  D.burn = clamp((t-3.5)/.4)*clamp((6.1-t)/.5);
+  if(t>3.6 && t<6.0){ const h = Math.abs(Math.sin((t-3.6)*9)); dy = .07*h; D.walkAmt = .8; D.walk = (t-3.6)*18; }
+  // overheating
+  D.heat = clamp((t-8.9)/.5)*clamp((12.7-t)/.8); D.pant = clamp((t-8.9)/.4)*clamp((12.6-t)/.6);
+  if(t>8.9 && t<12.6) sq = 1 + .03*Math.sin(t*14);
+  // walking a few steps in the sand-coloured coat
+  if(t>16.8 && t<18.2){ D.walkAmt = Math.sin(clamp((t-16.8)/1.4)*Math.PI); D.walk = t*9; dx = .15*ramp(t,16.8,18.2); } if(t>=18.2) dx = .15;
+  // x-ray
+  D.xray = clamp((t-20.0)/.4)*clamp((22.9-t)/.4);
+  // jackal! dig and vanish
+  if(t>24.6 && t<25.9){ const u = clamp((t-24.9)/.9); dx = .55*ease(u); dy = 1.0*4*u*(1-u); tilt = -1.15*ease(clamp((u-.2)/.8)); D.splay = .6*Math.sin(u*Math.PI); }
+  if(t>=25.9 && t<28.7){ dx = .55; tilt = -1.15; }
+  sink = t>=25.75 ? ramp(t,25.75,26.4)*.55 : 0;
+  if(t>28.7){ const u = clamp((t-28.7)/.45); sink = .55*(1-back(u)); tilt = 0; dx = .55; D.dig = 0; }
+  if(t>29.3) { D.pant = .6*clamp((t-29.3)/.3); }
+  // version C intro: it falls in filling the frame, slams into the sand, yelps and leaps off the hot ground
+  const INTRO = tn < 3.0, SLAM = 1.45, DROP = .75;
+  if(INTRO){ D.burn = clamp((tn-SLAM-.05)/.15); D.splay = 0; D.walkAmt = 0; sq = 1; tilt = 0; dy = 0;
+    if(tn < SLAM){ const u = clamp((tn-DROP)/(SLAM-DROP)); dy = 4.1*(1-u*u); D.splay = 1; tilt = Math.sin(tn*9)*.5*(1-u) + .2; }
+    else if(tn < SLAM+.2){ sq = 1 - .28*Math.sin((tn-SLAM)/.2*Math.PI); }
+    else if(tn < SLAM+.8){ const u = (tn-SLAM-.2)/.6; dy = .6*4*u*(1-u); D.splay = .8*Math.sin(u*Math.PI); D.pant = .9; }
+    else { dy = .07*Math.abs(Math.sin((tn-SLAM-.8)*9)); D.walkAmt = .8; D.walk = tn*18; D.pant = .5; } }
+  drawDog();
+  dog.position.set(dx, dy - sink, 0);
+  // flinches as each piece of junk lands
+  JUNK.forEach(j=>{ const a2 = tn - j.land; if(a2 > 0 && a2 < .22) sq = Math.min(sq, 1 - .12*Math.sin(a2/.22*Math.PI)); });
+  { const a2 = tn - CRATE.land; if(a2 > 0 && a2 < .22) sq = Math.min(sq, 1 - .12*Math.sin(a2/.22*Math.PI)); }
+  dogTilt.rotation.z = tilt; dogTilt.scale.set((1/sq*.98+.02)*lookFlip(tn), sq, 1); dogTilt.position.x = 0;
+  camAt(t);
+  dog.visible = !(INTRO && tn < DROP);
+  cargo.visible = INTRO && tn < 1.6;
+  if(cargo.visible){ cargo.scale.setScalar(1); cargo.position.set(-4.6 + 6.1*tn, 4.6 + .08*Math.sin(tn*3), -.2); cargo.rotation.set(0,0,.03*Math.sin(tn*2)); cargo.props.forEach(p=>p.rotation.x = tn*60);
+    cargo.hatch.rotation.z = -1.2*ramp(tn,.5,.7); cargo.hatch.position.y = -.32 - .05*ramp(tn,.5,.7); }
+  if(INTRO){ const k = clamp((tn-SLAM)/.6), sh = (tn>SLAM && tn<SLAM+.65) ? .07*(1-k) : 0;
+    const cz = portrait ? 3.6 : 3.4, pull = ease(clamp((tn-SLAM-.9)/1.5));
+    // up at the plane, then tilt down and follow the dog all the way to the ground
+    const f = ease(clamp((tn-DROP+.1)/(SLAM-DROP+.1)));
+    const dyNow = dog.position.y;
+    const ly = tn < DROP ? 3.2 : Math.max(.52, lerp(3.2, dyNow + .45, Math.min(1, f*1.6)));
+    camera.position.set(lerp(.6, .25, f) + sh*Math.sin(tn*70), lerp(1.6, .72, f) + sh*Math.sin(tn*53) + .1*pull, lerp(portrait?9.5:8.2, cz, f) + .5*pull);
+    camera.lookAt(lerp(-.4, .1, f), tn < SLAM ? ly : .52 + .05*pull, 0); camera.updateMatrixWorld(true); }
+  dogYaw.rotation.y = Math.atan2(camera.position.x - dog.position.x, camera.position.z - dog.position.z);
+  // burrow + mound + flying sand
+  const dug = ramp(t,25.75,26.1); hole.visible = dug>0; hole.scale.set(dug,.55*dug,1); mound.visible = dug>0; mound.scale.set(dug,.5*dug,.7*dug);
+  grains.forEach((m,k)=>{ const per = .55, ph = ((t-25.75)/per + k/grains.length*3)%1, on = t>25.75 && t<26.9;
+    m.visible = on; if(!on) return; const sp = .8 + (k%7)/7;
+    m.position.set(1.15 + Math.cos(k*2.4)*ph*.9*sp, .05 + ph*1.6*sp*(1-ph)*1.6, .1 + Math.sin(k*3.3)*.5*ph); });
+  puffs.forEach((m,k)=>{ const u = INTRO ? clamp((tn-SLAM)/.7) : clamp((t-.72)/.7), on = u>0 && u<1, a = k/puffs.length*Math.PI*2;
+    m.visible = on; if(!on) return; m.position.set(Math.cos(a)*(.25+.6*u), .08+.05*u, Math.sin(a)*(.15+.35*u)); m.scale.setScalar(.6+1.2*u); m.material.opacity = .8*(1-u); });
+  // jackal slides in on the ridge, sniffs, then wanders off confused
+  const jIn = ramp(t,23.0,23.7), jOut = ramp(t,28.0,28.7); jg.visible = false;
+  jg.position.set(lerp(4.0,1.35,jIn) + lerp(0,3,jOut), .0, -3.2); jg.rotation.y = Math.atan2(camera.position.x-jg.position.x, camera.position.z-jg.position.z);
+  jackal.scale.x = t>27.3 ? 1 : -1;      // faces the dog, then turns away
+  jackal.position.y = .82 + (t>23.7 && t<27 ? .02*Math.sin(t*12) : 0);
+  updateCrash(tn);
+  updateExtras(tn);
+  if(tn >= 1.6 && tn < 3.0) cargo.visible = false;
+  renderer.render(scene, camera);
+
+  // ── overlay ──
+  const P = portrait, HT = P ? 13 : 7.5;
+  let h = "";
+  if(t < 32.6){
+    h += hud(tn<SLAM ? -1 : (tn<3.0 ? Math.min(1.0+(tn-SLAM), 3.0) : -1), 1.0, 3.4, svgThermo("#4aa8ff")+' ICE: −'+Math.round(lerp(0,40,clamp((t-1.0)/1.2)))+'°F', "bad", HT, 1.6);
+    if(t>3.6 && t<5.6 && tn>SLAM+.05){ const s = back(clamp((t-3.7)/.3)); [[.25,.0],[-.25,.0]].forEach(([x,y])=>{ h += xMark(dogPt(x,y+.02), s); }); }
+    h += hud(tn<3.0 ? -1 : t, 3.6, 5.5, '✗ PAWS FREEZING', "bad", HT, 1.5);
+    h += hud(t, 6.3, 8.8, '✓ FUZZY SLIPPERS', "good", HT, 1.6);
+    h += sparkles(dogPt(0,.03), clamp((t-5.6)/.9), 10, "#bff6ff", 14);
+    h += swirls(dogPt(0,.55), D.heat, t, P?16:11);
+    h += hud(t, 8.9, 10.5, svgThermo("#4aa8ff")+' EARS LOSING HEAT', "bad", HT, 1.5);
+    h += sparkles(dogPt(.4,1.05), clamp((t-10.7)/.9), 10, "#bff6ff", 12);
+    
+    h += hud(t, 12.0, 13.7, '✓ BUILT-IN EARMUFFS', "good", HT, 1.55);
+    h += reticle(dogPt(0,.6), clamp((t-13.7)/.35)*clamp((15.4-t)/.3), t);
+    h += hud(t, 13.7, 15.1, '⚠ EASY TO SPOT', "bad", HT, 1.6);
+    h += sparkles(dogPt(0,.6), clamp((t-15.2)/1.0), 12, "#fff3a0", 15);
+    h += hud(t, 16.5, 18.2, '✓ SNOW CAMO', "good", HT, 1.6);
+    h += hud(t, 18.3, 20.0, svgDrop("#ffffff")+' WATER: 0', "bad", HT, 1.6);
+    if(D.xray>.3){ const k = dogPt(-.08,.46), a = clamp((D.xray-.3)/.4); h += marker([k[0], k[1] + (P?-7:-11)], '<span class="hud good" style="position:static;font-size:.95em;opacity:'+a+'">KIDNEYS</span>');
+      for(let j=0;j<3;j++){ const ph = (t*.9 + j/3)%1; h += marker([k[0] + (j-1)*3.5, k[1] + (P?4:6) - ph*(P?6:9)], svgDrop("#66e6ff"), .9, 'opacity:'+(a*Math.sin(ph*Math.PI)).toFixed(2)); } }
+    h += hud(t, 21.7, 23.1, '✓ DAYS WITHOUT A DRINK', "good", HT, 1.45);
+    h += hud(t, 23.1, 23.62, '⚠ NOTHING TO EAT', "bad", HT, 1.55); h += hud(t, 23.7, 24.85, '✓ SUPER HEARING', "good", HT, 1.55);
+    if(t>23.4 && t<25.4){ const lp = toScreen(1.05, .0, .08); for(let k=0;k<3;k++){ const ph = ((t-23.4)*.9 + k/3)%1; h += marker(lp, '<svg viewBox="0 0 100 60" style="width:'+(3+ph*9).toFixed(2)+'em;opacity:'+(Math.sin(ph*Math.PI)*.9).toFixed(2)+'"><ellipse cx="50" cy="30" rx="46" ry="24" fill="none" stroke="#34d8ec" stroke-width="5"/></svg>'); }
+      h += marker([lp[0], lp[1]+3], '<span style="font-family:Fredoka;font-weight:700;font-size:1.1em;color:#10283a;background:#fffaf0;border:.1em solid #1d1830;border-radius:.4em;padding:0 .4em">squeak?</span>', 1, 'opacity:'+clamp((t-23.8)/.3)); }
+    
+    h += sparkles(dogPt(.1,.7), clamp((t-28.7)/1.1), 14, "#fff3a0", 18);
+    if(t>30.2){ const s = back(clamp((t-30.4)/.35)); h += '<div style="position:absolute;left:50%;top:'+(P?HT:5)+'%;transform:translateX(-50%) scale('+s.toFixed(3)+') rotate(-3deg);text-align:center">'+
+      '<div class="stamp" style="font-size:'+(P?2.6:2.0)+'em">ARCTIC FOX</div><div style="font-family:Caveat,cursive;font-size:'+(P?1.7:1.3)+'em;color:#1d1830;margin-top:.15em">a real animal of the Arctic</div></div>'; }
+    if(INTRO && D.burn>0){ [[.25,.02],[-.25,.02]].forEach(([px,py],j)=>{ const b = dogPt(px,py);
+      for(let k=0;k<3;k++){ const ph = (tn*1.4 + k/3 + j*.17)%1; h += marker([b[0]+(k-1)*2.2, b[1]-2-ph*9], '<svg viewBox="0 0 20 60" style="width:1.2em;opacity:'+(Math.sin(ph*Math.PI)*.9).toFixed(2)+'"><path d="M10 58 C2 48 18 38 10 28 C2 18 18 10 10 2" fill="none" stroke="#ffffff" stroke-width="4" stroke-linecap="round"/></svg>'); } }); }
+    if(tn > SLAM+.05){ const left = Math.max(0, Math.ceil(20 - (tn-SLAM-.05)*20/(29.6-SLAM-.05))), done = tn >= 29.6, low = left <= 5 && !done;
+      h += '<div style="position:absolute;left:50%;top:'+(portrait?5.5:2)+'%;transform:translateX(-50%) scale('+(done ? back(clamp((tn-29.6)/.3)) : 1).toFixed(3)+');font-family:Fredoka;font-weight:700;font-size:'+(portrait?1.25:1.0)+'em;white-space:nowrap;'+
+        'background:'+(done?'#34d8ec':'#1d1830')+';color:'+(done?'#10283a':(low && Math.floor(tn*4)%2 ? '#ff4b3e' : '#fff'))+';border:.11em solid #fff;border-radius:999px;padding:.12em .7em;box-shadow:.1em .1em 0 rgba(0,0,0,.35)">'+
+        (done ? '✓ SURVIVED' : '⏱ SURVIVAL TIMER 0:'+String(left).padStart(2,'0'))+'</div>'; }
+    if(tn > 6.85 && tn < CRASH_T){ const pp = toScreen(cargo.position.x, cargo.position.y - .7, cargo.position.z); if(pp[0]>3 && pp[0]<97 && pp[1]>3) h += marker(pp, '<span class="hud bad" style="position:static;font-size:.9em">MAYDAY!</span>', 1, 'transform:translate(-50%,-50%) rotate('+(4*Math.sin(tn*14)).toFixed(1)+'deg) scale('+back(clamp((tn-6.95)/.3)).toFixed(3)+')'); }
+    if(tn > CRASH_T && tn < CRASH_T + .9){ const bp = toScreen(CRASH.x, CRASH.y + 2.2, CRASH.z); h += marker(bp, '<span style="font-family:Fredoka;font-weight:700;font-size:2.4em;color:#ffd24a;-webkit-text-stroke:.07em #1d1830;paint-order:stroke fill">BOOM!</span>', 1, 'transform:translate(-50%,-50%) rotate(-8deg) scale('+back(clamp((tn-CRASH_T)/.25)).toFixed(3)+')'); }
+    { const bonks = JUNK.map(j=>[j.land, j]).concat([[CRATE.land, CRATE]]); bonks.forEach(([tl, j],k)=>{ const a2 = tn - tl; if(a2 > 0 && a2 < .55){ const p = toScreen(j.x, .85, j.z);
+        h += marker(p, '<span style="font-family:Fredoka;font-weight:700;font-size:2.0em;color:#ffd24a;-webkit-text-stroke:.07em #1d1830;paint-order:stroke fill">'+(['BONK!','BOING!','DING!','THUD!','THUD!'][k])+'</span>', 1, 'transform:translate(-50%,-50%) rotate('+(k%2?8:-8)+'deg) scale('+back(clamp(a2/.18)).toFixed(3)+');opacity:'+clamp((.55-a2)/.15).toFixed(2)); } }); }
+    if(tn > LOOK[0]+.05 && tn < LOOK[1]+.3){ const p = dogPt(0, 1.3); const s2 = back(clamp((tn-LOOK[0]-.05)/.2))*clamp((LOOK[1]+.3-tn)/.2);
+      h += marker([p[0], p[1]], '<div style="background:#fffaf0;border:.11em solid #1d1830;border-radius:1em;padding:.15em .6em;font-family:Fredoka;font-weight:700;font-size:1.35em;white-space:nowrap;box-shadow:.1em .1em 0 #1d1830">UH OH…</div>', 1, 'transform:translate(-50%,-50%) scale('+s2.toFixed(3)+')'); }
+    if(tn > CRATE_OPEN){ const p = toScreen(CRATE.x, 1.7, CRATE.z); const s3 = back(clamp((tn-CRATE_OPEN-.3)/.3)); if(s3>0) h += marker(p, '<span class="hud good" style="position:static;font-size:1.05em">ARCTIC STARTER KIT</span>', 1, 'transform:translate(-50%,-50%) rotate(-4deg) scale('+s3.toFixed(3)+')');
+      h += sparkles(toScreen(CRATE.x, .7, CRATE.z), clamp((tn-CRATE_OPEN)/.9), 10, "#fff3a0", 8); }
+    h += captions(tn);
+    h += brand;
+  } else {
+    const e = clamp((t-32.6)/.35), Pp = P;
+    h += '<div class="end" style="opacity:'+e+'">'+
+      '<h1 style="font-size:'+(Pp?3.0:2.2)+'em">Which dog should I<br>drop somewhere next?</h1>'+
+      '<div class="hand" style="font-size:'+(Pp?2.1:1.6)+'em">tell me in the comments ↓</div>'+
+      '<img src="'+badge+'" style="width:'+(Pp?36:18)+'%;margin:.2em 0;transform:scale('+(.8+.2*e)+') rotate('+((1-e)*-10)+'deg)">'+
+      '<div style="font-family:Fredoka,sans-serif;font-weight:600;font-size:'+(Pp?1.35:1.0)+'em">Your real dog stays home, safe and happy.</div>'+
+      '<div class="cta" style="font-size:'+(Pp?1.5:1.1)+'em;margin-top:.3em">Book a free meet &amp; greet</div>'+
+      '<div style="font-family:Fredoka,sans-serif;font-weight:700;font-size:'+(Pp?1.35:1.0)+'em;margin-top:.3em">(814) 500-8393 · dillonspetcare.com</div></div>';
+  }
+  ov.innerHTML = h;
+}
+window.TOTAL = TOTAL; window.renderAt = renderAt;
+window.ready = Promise.all([document.fonts.load("700 60px Fredoka"), document.fonts.load("700 60px Caveat"), document.fonts.load("900 40px Nunito")])
+  .then(()=>new Promise(r=>{ const im = new Image(); im.onload = im.onerror = r; im.src = badge; })).then(()=>{ renderAt(0); });
+</script>
+</body></html>
