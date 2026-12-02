@@ -57,7 +57,7 @@ Both cuts end on the fennec fox reveal, with no end card and no logo tag in the 
 - A survival timer counts down from 0:20 at the top and flips to "✓ SURVIVED" at the reveal.
 - The plane has its own story in the background:
   - It sputters and trails smoke, then nosedives with a "MAYDAY!" tag.
-  - It crashes behind the dunes at 13.4 s (fireball, "BOOM!") just before the cut to the jackal, and the wreck smokes for the rest of the video.
+  - It crashes behind the dunes, and the wreck smokes for the rest of the video. In the paper version the crash comes at 8.3 s, between "like snow boots" and "But now it's overheating". In the 3D version it comes at 13.4 s, just before the cut to the jackal; the 3D music and effects are in `soundtrack-c-3d.py`.
   - At the reveal, the pilot floats down under a parachute.
 - It keeps the paws, ears and jackal beats and the reveal, and drops the camouflage and water beats.
 - It re-uses lines of the same voiceover, re-timed. The scene is `fennec-c.html`. Its music is a punchier trap-style track in `soundtrack-c.py`: 808 bass, hi-hat rolls, a desert lead hook, and drops on each "So…" fix. The music is mixed about 7 dB under the voice and swells in the gaps.
