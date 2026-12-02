@@ -48,3 +48,13 @@ Music and sound effects are synthesized by `soundtrack.py` (nothing sampled or l
 4. Run `python3 soundtrack.py soundtrack.wav` to write the music and effects. The voice was mixed on top with the music ducked under it (ffmpeg `sidechaincompress`), and the result was normalised to −18 LUFS with `loudnorm`.
 
 Both cuts end on the fennec fox reveal, with no end card and no logo tag in the picture. The comment question and the booking details go in the post caption ([caption.md](caption.md)).
+
+## Version C (tight cut)
+
+`dillons-chihuahua-fennec-vertical-C.mp4` and `…-square-C.mp4` are a 23.6 s cut, made after version A held only 51% of YouTube viewers past the swipe, with an average watch of about 11 s.
+
+- It opens mid-action: paws already burning red on 140°F sand, with the voice and captions from the first frame.
+- It keeps the paws, ears and jackal beats and the reveal, and drops the camouflage and water beats.
+- It re-uses lines of the same voiceover, re-timed. The scene is `fennec-c.html` and the music and effects are `soundtrack-c.py`.
+
+It's logged as test 3-C in the Hook Test Tracker.
