@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Original soundtrack for the Chihuahua -> fennec fox ad, made entirely in code (no samples, nothing licensed)."""
+"""A punchier trap-style track for the fennec fox ad, version C (23.6 s): 808s, hi-hat rolls, a desert lead hook, drops on every fix. Made entirely in code, nothing sampled or licensed."""
 import numpy as np, wave, sys
 
 SR = 48000
@@ -104,32 +104,6 @@ def chirp(f0, f1, d=.07):
 
 
 
-# ── music: a bouncy desert groove (D phrygian-dominant flavour), 110 bpm ──
-BPM = 110; B = 60/BPM; END = 23.3
-def marimba(f, dur=.35):
-    t = np.arange(int(SR*dur))/SR
-    s = np.sin(2*np.pi*f*t) + .25*np.sin(2*np.pi*f*4*t)*np.exp(-t*30)
-    return s*env(len(t), .001, .12)
-D = lambda n: freq(n)
-riff = ['D4','D#4','F#4','G4','A4','G4','F#4','D#4']
-mel  = [('A4',1),('A#4',.5),('A4',.5),('G4',1),('F#4',1),('G4',.5),('A4',.5),('F#4',1),('D#4',.5),('D4',1.5),
-        ('D5',1),('C5',.5),('A#4',.5),('A4',1),('G4',1),('F#4',.5),('G4',.5),('A4',2),('D4',1)]
-bassline = ['D2','D2','A#1','A#1','C2','C2','A1','A1']
-k = 0; t = 0.0
-while t < END - .05:
-    beat = k % 4
-    if beat in (0,2): place(kick(), t, .42)
-    if beat in (1,3): place(clap(), t, .17, pan=.1)
-    place(shaker(), t + B/2, .07, pan=-.3); place(shaker(.04), t, .045, pan=-.3)
-    if k % 2 == 0: place(pluck(D(bassline[(k//2) % 8])*2, .5, .3), t, .32)
-    place(marimba(D(riff[k % 8])*2, .3), t + B/2, .1, pan=.35)
-    k += 1; t += B
-# the melody comes in once the dog has landed
-mt = 0.3
-while mt < END - .3:
-    for n, d in mel:
-        if mt > END - .3: break
-        place(bell(D(n), .55), mt, .075, pan=-.15); mt += d*B
 def sizzle(d):
     n = int(SR*d); s = rng.uniform(-1,1,n); s = s - np.roll(s,1)
     crack = (rng.uniform(0,1,n) > .997)*rng.uniform(-3,3,n)
@@ -147,28 +121,104 @@ def growl(d=.9):
     s = np.tanh(2*sum(np.sin(h*ph)/h for h in range(1,8))) + rng.uniform(-1,1,len(t))*.35
     s = np.convolve(s, np.ones(12)/12, 'same')
     return s*np.minimum(1,t/.08)*np.minimum(1,(d-t)/.2)*(1+.5*np.sin(2*np.pi*13*t))
-# sound effects on the version C timing
-place(buzz(), 0.0, .08); place(sizzle(5.3), 0.0, .07, pan=-.2)
-for j in range(20): place(chirp(900, 1300, .05), 0.15 + j*.25, .04, pan=(-1)**j*.3)    # hot-foot hops
+D = lambda n: freq(n)
+BPM = 140; B = 60/BPM; S = B/4                      # one beat, one 16th
+def b808(f, d=.9, glide=0):
+    t = np.arange(int(SR*d))/SR; ff = f*(1 + glide*np.exp(-t*18))
+    s = np.sin(2*np.pi*np.cumsum(ff)/SR); s = np.tanh(2.2*s)
+    return s*np.minimum(1,t/.004)*np.exp(-t/(d*.55))
+def kick2():
+    t = np.arange(int(SR*.32))/SR; f = 160*np.exp(-t*30)+48
+    return np.tanh(1.6*np.sin(2*np.pi*np.cumsum(f)/SR))*np.exp(-t*11)
+def snare():
+    t = np.arange(int(SR*.25))/SR; n = rng.uniform(-1,1,len(t)); n = n - np.roll(n,1)*.6
+    return (n*.7*np.exp(-t*18) + np.sin(2*np.pi*190*t)*np.exp(-t*30)*.6)
+def hat(d=.035, open_=False):
+    n = int(SR*(.18 if open_ else d)); s = rng.uniform(-1,1,n); s = s - np.roll(s,1); s = s - np.roll(s,1)*.5
+    return s*np.exp(-np.arange(n)/SR/(.06 if open_ else .012))*.5
+def lead(f, d):
+    t = np.arange(int(SR*d))/SR; vib = 1 + .006*np.sin(2*np.pi*5.5*t)*np.minimum(1,t/.15)
+    ph = 2*np.pi*np.cumsum(f*vib)/SR
+    s = .6*np.sign(np.sin(ph)) + .4*(2*((ph/(2*np.pi))%1)-1)
+    k = np.ones(6)/6; s = np.convolve(s, k, 'same')             # take the fizz off
+    return s*np.minimum(1,t/.01)*np.minimum(1,(d-t)/.03)*.35
+def stab(fs, d=.22):
+    t = np.arange(int(SR*d))/SR
+    s = sum(np.sign(np.sin(2*np.pi*f*t))*.5 + np.sin(2*np.pi*f*2*t)*.3 for f in fs)/len(fs)
+    return np.convolve(s, np.ones(8)/8, 'same')*np.exp(-t*9)
+def riser(d):
+    n = int(SR*d); t = np.arange(n)/SR; s = rng.uniform(-1,1,n); s = s - np.roll(s,1)*(.3+.6*t/d)
+    return s*(t/d)**2*.6 + sweep(200, 1800, d)*(t/d)**2*.4
+def impact():
+    t = np.arange(int(SR*1.4))/SR; f = 70*np.exp(-t*2)+30
+    return np.tanh(2*np.sin(2*np.pi*np.cumsum(f)/SR))*np.exp(-t*3) + rng.uniform(-1,1,len(t))*np.exp(-t*14)*.4
+def echo(sig, delay=B*.75, fb=.35, n=3):
+    out = np.copy(sig); dl = int(SR*delay)
+    out = np.concatenate([out, np.zeros(dl*n)])
+    for k in range(1,n+1): out[k*dl:k*dl+len(sig)] += sig*(fb**k)
+    return out
+
+# drum patterns, one bar = 16 sixteenths. energy: 0 off, 1 half, 2 full, 3 full + rolls
+KICK = [1,0,0,0, 0,0,0,0, 0,0,1,0, 0,0,0,0]
+SNR  = [0,0,0,0, 0,0,0,0, 1,0,0,0, 0,0,0,0]
+def bars(t0, t1, energy, root='D1'):
+    t = t0; k = 0
+    while t < t1 - 1e-6:
+        st = k % 16
+        if energy>=1 and KICK[st]: place(kick2(), t, .55)
+        if energy>=1 and SNR[st]: place(snare(), t, .32); place(clap(), t, .12)
+        if energy>=1 and st in (0,10): place(b808(D(root), .8 if st==0 else .5, glide=.5 if st==10 else 0), t, .38)
+        if energy>=1 and st==14: place(b808(D(root)*2**(3/12), .3), t, .3)
+        if energy>=2 and st%2==0: place(hat(), t, .12, pan=.25)
+        if energy>=3 and st in (12,13,14,15): place(hat(.02), t, .09, pan=.25); place(hat(.02), t+S/2, .07, pan=.25)   # roll
+        if energy>=2 and st==6: place(hat(open_=True), t, .08, pan=-.25)
+        t += S; k += 1
+# the lead hook: D phrygian dominant (D Eb F# G A Bb C), two bars
+HOOK = [('D5',2),('F#5',1),('G5',1),('A5',2),('G5',1),('F#5',1),('D#5',2),('D5',2),('A4',2),('C5',2),
+        ('D5',2),('F#5',1),('G5',1),('A5',3),('C6',1),('A#5',2),('A5',2),('G5',2),('F#5',2)]
+def hook(t0, t1, g=.11):
+    t = t0
+    while t < t1 - .05:
+        for n, d in HOOK:
+            if t >= t1 - .05: break
+            dd = min(d*S, t1 - t); place(echo(lead(D(n), dd*.95)), t, g, pan=-.1); t += d*S
+def stabs(t0, t1, g=.07):
+    t = t0; k = 0
+    chords = [['D4','F#4','A4'],['D#4','G4','A#4'],['C4','D#4','G4'],['D4','F#4','A4']]
+    while t < t1 - 1e-6:
+        ch = chords[(k//8)%4]
+        if k%8 in (0,3,6): place(stab([D(n) for n in ch]), t, g, pan=.15)
+        t += S*2; k += 1
+
+# arrangement (voice lines in brackets)
+bars(0.0, 5.4, 2); hook(0.0, 5.4)                             # [What if… / paws burn] — full energy from frame one
+place(impact(), 5.45, .35); bars(5.45, 8.4, 3); hook(5.45, 8.4, .1); stabs(5.45, 8.4)   # [So fur grows… snow boots] — drop
+bars(8.5, 9.9, 1, 'D#1'); place(riser(.35), 9.9, .14)         # [But now it's overheating] — tension
+place(impact(), 10.25, .35); bars(10.25, 13.95, 3); hook(10.25, 13.95, .11); stabs(10.25, 13.95)   # [ears HUGE… radiators] — drop
+# hard cut to the jackal: a breath of silence, then a darker, sparser groove
+bars(14.25, 16.3, 1, 'C1'); place(riser(.3), 16.05, .14)
+place(impact(), 16.35, .3); bars(16.35, 18.5, 3); stabs(16.35, 18.5, .06)                     # [digs a burrow] — fast
+# [and vanishes] — drop out; [Congratulations…] — the hook comes back big for the reveal
+place(riser(.7), 19.1, .16)
+place(impact(), 19.85, .4); bars(19.85, 23.1, 3); hook(19.85, 23.1, .12); stabs(19.85, 23.1, .07)
+place(impact(), 23.05, .3); place(b808(D('D1'), .9), 23.05, .4)
+
+# sound effects (quieter, under the beat)
+place(sizzle(5.2), 0.0, .04, pan=-.2)
+for j in range(20): place(chirp(900, 1300, .05), 0.15 + j*.25, .025, pan=(-1)**j*.3)
 shimmer(5.55); ding(6.25)
-place(buzz(), 8.5, .1)
-for j in range(8): place(noise_burst(.09, lo=8, decay=.05), 8.6 + j*.4, .06)
-shimmer(10.25); place(sweep(400, 160, .7), 11.1, .05); ding(12.3)
-place(whoosh(.35), 13.95, .2)
-place(growl(), 14.35, .3, pan=.4); place(buzz(), 14.25, .07)
-for j in range(22): place(noise_burst(.05, lo=4, decay=.02), 16.4 + j*.085, .11, pan=-.2)
-place(sweep(700, 120, .6), 17.4, .08)
+shimmer(10.25); ding(12.3)
+place(whoosh(.35), 13.95, .2); place(growl(), 14.35, .26, pan=.4)
+for j in range(22): place(noise_burst(.05, lo=4, decay=.02), 16.4 + j*.085, .07, pan=-.2)
 ding(18.55)
-place(sweep(300, 1200, .18), 19.8, .14); place(noise_burst(.2, lo=30, decay=.06), 19.8, .25)
-for j, n in enumerate(['D5','F#5','A5','D6']): place(bell(D(n), 1.2), 20.0 + j*.12, .13)
-for j, n in enumerate(['D4','F#4','A4','D5']): place(pluck(D(n), .9, .5), 21.2 + j*.02, .1)
-place(bark(620), 22.3, .22)
+place(sweep(300, 1200, .18), 19.8, .1)
+place(bark(620), 22.4, .18)
 
 mix = np.stack([L, R], 1)
-mix[:int(SR*.02)] *= np.linspace(0,1,int(SR*.02))[:,None]
-mix[-int(SR*.45):] *= np.linspace(1,0,int(SR*.45))[:,None]
-mix = mix/np.max(np.abs(mix))*0.89
-out = sys.argv[1] if len(sys.argv) > 1 else "fennec_c.wav"
+mix[:int(SR*.01)] *= np.linspace(0,1,int(SR*.01))[:,None]
+mix[-int(SR*.4):] *= np.linspace(1,0,int(SR*.4))[:,None]
+mix = np.tanh(mix/np.max(np.abs(mix))*1.4)/np.tanh(1.4)*0.89      # a little glue
+out = sys.argv[1] if len(sys.argv) > 1 else "fennec_c2.wav"
 with wave.open(out,'wb') as wv:
     wv.setnchannels(2); wv.setsampwidth(2); wv.setframerate(SR); wv.writeframes((mix*32767).astype('<i2').tobytes())
 print("wrote", out)
