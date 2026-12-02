@@ -222,17 +222,22 @@ jackal.castShadow = true; jackal.customDepthMaterial = new T.MeshDepthMaterial({
 const jg = new T.Group(); jackal.position.y = .82; jg.add(jackal); scene.add(jg);
 
 // ── timeline ──────────────────────────────────────────────────────
-const TOTAL = 36.4;
+const TOTAL = 43.0;
 // the script: [start, end, text]. Words light up one at a time.
+// the voiceover (ElevenLabs, "Roger"): line timings measured from its pauses
 const LINES = [
-  [0.1,1.6,"What if a tiny Chihuahua"], [1.6,3.3,"got dropped in the Sahara?"],
-  [3.5,5.4,"Its paws would burn in seconds."], [5.5,7.2,"So fur grows under its feet,"], [7.2,8.7,"like snow boots."],
-  [8.9,10.4,"But now it's overheating."], [10.5,12.0,"So its ears grow HUGE,"], [12.0,13.5,"like two radiators."],
-  [13.7,15.0,"But now it sticks out."], [15.1,16.7,"So its coat turns sand-colored,"], [16.7,18.1,"like camouflage."],
-  [18.3,19.9,"But there's no water for miles."], [20.0,21.8,"So its kidneys save every drop"], [21.8,22.9,"for days."],
-  [23.1,24.8,"But a jackal smells lunch!"], [24.9,26.8,"So it digs a burrow in seconds"], [26.8,28.4,"and vanishes."],
-  [29.0,30.2,"Congratulations…"], [30.2,32.4,"you built a FENNEC FOX."],
+  [0.02,1.40,"What if a tiny Chihuahua"], [1.40,2.88,"got dropped in the Sahara?"],
+  [3.30,5.50,"Its paws would burn in seconds."], [5.91,7.75,"So fur grows under its feet,"], [7.91,8.73,"like snow boots."],
+  [9.12,10.62,"But now it's overheating."], [11.03,13.05,"So its ears grow HUGE,"], [13.05,14.75,"like two radiators."],
+  [15.15,16.49,"But now it sticks out."], [16.93,19.03,"So its coat turns sand-colored,"], [19.18,20.13,"like camouflage."],
+  [20.61,22.69,"But there's no water for miles."], [23.10,25.75,"So its kidneys save every drop"], [26.02,26.99,"for days."],
+  [27.45,29.27,"But a jackal smells lunch!"], [29.66,31.66,"So it digs a burrow in seconds"], [31.92,32.86,"and vanishes."],
+  [33.37,34.41,"Congratulations…"], [34.61,36.44,"you built a FENNEC FOX."],
 ];
+// the picture was timed for a 36.4 s cut; this maps voiceover time → picture time so every beat lands on its line
+const WARP = [[0,0],[3.30,3.5],[5.91,5.5],[7.91,7.2],[9.12,8.9],[11.03,10.5],[13.05,12.0],[15.15,13.7],[16.93,15.1],[19.18,16.7],[20.61,18.3],
+  [23.10,20.0],[26.02,21.8],[27.45,23.1],[29.66,24.9],[31.92,26.8],[32.95,28.6],[33.37,29.0],[34.61,30.2],[36.44,32.4],[36.7,32.6],[43.0,36.4]];
+function warp(tn){ for(let k=1;k<WARP.length;k++){ const [n1,o1] = WARP[k], [n0,o0] = WARP[k-1]; if(tn<=n1) return o0 + (o1-o0)*(tn-n0)/(n1-n0); } return 36.4; }
 const HOT = /^(chihuahua|sahara\?|burn|huge,|radiators\.|camouflage\.|kidneys|days\.|jackal|vanishes\.|fennec|fox\.|snow|boots\.|overheating\.|sticks|out\.|water|seconds\.|seconds)$/i;
 const WORDS = []; LINES.forEach(([a,b,txt],li)=>{ const ws = txt.split(" "); const tot = ws.reduce((s,w)=>s+w.length+3,0); let acc = a;
   ws.forEach(w=>{ const d = (b-a)*(w.length+3)/tot; WORDS.push({t:acc, e:acc+d, w, li}); acc += d; }); });
@@ -261,7 +266,8 @@ function captions(t){
     for(let j=WORDS.length-1;j>=0;j--) if(WORDS[j].e<=t && t-WORDS[j].e<.35){ k = j; break; } }
   if(k<0) return "";
   const li = WORDS[k].li, ws = WORDS.filter(w=>w.li===li);
-  let h = '<div class="capbox" style="top:'+(portrait?69:73)+'%;font-size:'+(portrait?2.55:2.05)+'em">';
+  const longest = Math.max(...ws.map(w=>w.w.length)), fit = Math.min(1, 12/longest);
+  let h = '<div class="capbox" style="top:'+(portrait?69:73)+'%;font-size:'+((portrait?2.55:2.05)*fit).toFixed(3)+'em">';
   ws.forEach(w=>{ const on = t>=w.t, now = w===WORDS[k] && t<w.e+.05, pop = now ? 1+.12*Math.sin(clamp((t-w.t)/.18)*Math.PI) : 1;
     const c = now ? "#ffd84a" : (HOT.test(w.w) && on ? "#7fe8ff" : "#fff");
     h += '<span class="w" style="color:'+c+';opacity:'+(on?1:.0)+';transform:scale('+pop.toFixed(3)+')">'+w.w+'</span>'; });
@@ -293,7 +299,8 @@ function reticle(xy, a, t){ if(a<=0) return ""; const s = 1 + .5*(1-clamp(a*1.3)
   return marker(xy,'<svg viewBox="0 0 100 100" style="width:9em;opacity:'+a.toFixed(2)+';transform:scale('+s.toFixed(3)+') rotate('+(t*40)+'deg)"><circle cx="50" cy="50" r="40" fill="none" stroke="#ff3b2e" stroke-width="5" stroke-dasharray="20 9"/><circle cx="50" cy="50" r="5" fill="#ff3b2e"/><path d="M50 2 V22 M50 78 V98 M2 50 H22 M78 50 H98" stroke="#ff3b2e" stroke-width="5"/></svg>'); }
 
 // ── the frame ─────────────────────────────────────────────────────
-function renderAt(t){
+function renderAt(tn){
+  const t = warp(tn);
   // reset the puppet
   Object.assign(D, {soles:ramp(t,5.6,6.4), ears:ramp(t,10.7,11.7), coat:ramp(t,15.2,16.3), fox:ramp(t,26.2,28.6), xray:0, heat:0, burn:0, walk:t*9, walkAmt:0, dig:0, splay:0, pant:0, blink:0});
   D.blink = ((t*1000|0)%3700 < 120) ? 1 : 0;
@@ -363,7 +370,7 @@ function renderAt(t){
     h += sparkles(dogPt(.1,.7), clamp((t-28.7)/1.1), 14, "#fff3a0", 18);
     if(t>30.2){ const s = back(clamp((t-30.4)/.35)); h += '<div style="position:absolute;left:50%;top:'+(P?HT:5)+'%;transform:translateX(-50%) scale('+s.toFixed(3)+') rotate(-3deg);text-align:center">'+
       '<div class="stamp" style="font-size:'+(P?2.6:2.0)+'em">FENNEC FOX</div><div style="font-family:Caveat,cursive;font-size:'+(P?1.7:1.3)+'em;color:#1d1830;margin-top:.15em">a real animal of the Sahara</div></div>'; }
-    h += captions(t);
+    h += captions(tn);
     h += brand;
   } else {
     const e = clamp((t-32.6)/.35), Pp = P;

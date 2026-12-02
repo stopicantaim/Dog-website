@@ -3,7 +3,7 @@
 import numpy as np, wave, sys
 
 SR = 48000
-DUR = 36.4
+DUR = 43.0
 N = int(SR*DUR)
 L = np.zeros(N); R = np.zeros(N)
 rng = np.random.default_rng(7)
@@ -105,7 +105,7 @@ def chirp(f0, f1, d=.07):
 
 
 # ── music: a bouncy desert groove (D phrygian-dominant flavour), 110 bpm ──
-BPM = 110; B = 60/BPM; END = 32.6
+BPM = 110; B = 60/BPM; END = 36.7
 def marimba(f, dur=.35):
     t = np.arange(int(SR*dur))/SR
     s = np.sin(2*np.pi*f*t) + .25*np.sin(2*np.pi*f*4*t)*np.exp(-t*30)
@@ -130,7 +130,15 @@ while mt < END - .3:
     for n, d in mel:
         if mt > END - .3: break
         place(bell(D(n), .55), mt, .075, pan=-.15); mt += d*B
-# ── sound effects ──
+# ── sound effects ── (written on the 36.4 s picture timing, mapped onto the voiceover timing)
+WARP = [(0,0),(3.30,3.5),(5.91,5.5),(7.91,7.2),(9.12,8.9),(11.03,10.5),(13.05,12.0),(15.15,13.7),(16.93,15.1),(19.18,16.7),(20.61,18.3),
+  (23.10,20.0),(26.02,21.8),(27.45,23.1),(29.66,24.9),(31.92,26.8),(32.95,28.6),(33.37,29.0),(34.61,30.2),(36.44,32.4),(36.7,32.6),(43.0,36.4)]
+def W(o):
+    for (n0,o0),(n1,o1) in zip(WARP, WARP[1:]):
+        if o <= o1: return n0 + (n1-n0)*(o-o0)/(o1-o0)
+    return 43.0
+_place = place
+def place(sig, t, gain=1.0, pan=0.0): _place(sig, W(t), gain, pan)
 def sizzle(d):
     n = int(SR*d); s = rng.uniform(-1,1,n); s = s - np.roll(s,1)
     crack = (rng.uniform(0,1,n) > .997)*rng.uniform(-3,3,n)

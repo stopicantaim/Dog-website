@@ -5,6 +5,8 @@ A 43 s "build an animal" ad with a voiceover, in two formats:
 - `dillons-chihuahua-fennec-vertical.mp4`: 1080×1920 (Reels, TikTok, Shorts, Stories)
 - `dillons-chihuahua-fennec-square.mp4`: 1080×1080 (feed posts)
 
+The earlier 36.4 s cut with captions and music only (no voice) is kept as `…-no-voice.mp4`. It's the "B" side of test 3 in the Hook Test Tracker, which pits the voiceover against text-only.
+
 Copy for posting (caption, pinned comment, description) is in [caption.md](caption.md).
 
 ## The format
