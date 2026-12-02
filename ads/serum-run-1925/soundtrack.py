@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Original soundtrack for the 1925 Serum Run video, made entirely in code (no samples, nothing licensed)."""
+"""Original soundtrack for the 1925 Serum Run video (take 2: darker, more danger), made entirely in code (no samples, nothing licensed)."""
 import numpy as np, wave, sys
 
 SR = 48000
-DUR = 61.6
+DUR = 65.8
 N = int(SR*DUR)
 L = np.zeros(N); R = np.zeros(N)
 rng = np.random.default_rng(7)
@@ -148,56 +148,85 @@ def sputter(t0):
     for k in range(8): place(sweep(120, 80, .08, 'square')*.5, t0 + k*.11 + (k%3)*.03, .07)
     place(sweep(400, 90, .9), t0 + .9, .06)
 
-# 1 · hook + outbreak (0–12.5): night, a low drone, a music box tune, wind
-place(drone(D('D2'), 12.6), 0, .16); place(wind(12.6, .5), 0, .05, pan=-.3)
-mt = .3
-for n, d in [('A4',1),('D5',1),('F5',1),('E5',1),('D5',2),('A4',1),('C5',1),('A#4',1),('A4',2)]:
-    place(bell(D(n), 1.0), mt, .06); mt += d*.55
-place(bell(D('D6'), 1.6), 7.3, .05); place(sweep(300,180,.6,'square')*.4, 10.1, .05)      # "run out"
-# 2 · the map (12.5–29.4): a ticking clock pulse, the plane sputters, the train chugs, the relay theme starts
-for k in range(int((29.4-12.5)/.5)): place(noise_burst(.02, lo=2, decay=.006), 12.5 + k*.5, .06, pan=.3)
-place(drone(D('D2'), 17), 12.5, .1)
-sputter(16.6)
-chug(19.0, 21.0, .09); place(whistle_train(1.0), 19.1, .08); place(whistle_train(.6), 20.2, .06)
-for k in range(8): place(bell(D(['D5','F5','A5','C6','A5','F5','A5','D6'][k]), .7), 25.0 + k*.5, .07, pan=-.2 + k*.05)
-# 3 · the trail (29.4–55): a driving sled-run groove with sleigh bells
-BPM = 104; B = 60/BPM; t = 29.4; k = 0
-chords = [['D3','F3','A3'],['A#2','D3','F3'],['C3','E3','G3'],['A2','C#3','E3']]
-while t < 50.2:
-    if k%4 in (0,2): place(kick(), t, .38)
-    if k%4 in (1,3): place(clap(), t, .1)
-    place(sleigh(), t + B/2, .09, pan=.4); place(sleigh(.08), t, .05, pan=.4)
-    ch = chords[(k//4)%4]
-    if k%2==0: place(pluck(D(ch[0])/1, .5, .3), t, .28)
-    if k%4==0: place(strings([D(n)*2 for n in ch], B*4), t, .06)
-    k += 1; t += B
-mel = [('A4',1),('D5',.5),('E5',.5),('F5',1),('E5',.5),('D5',.5),('C5',1),('A4',1),('A#4',1.5),('C5',.5),('D5',2),
-       ('F5',1),('G5',.5),('A5',.5),('A5',1),('G5',.5),('F5',.5),('E5',1),('C5',1),('D5',3)]
-mt = 33.2
-while mt < 44.5:
-    for n, d in mel:
-        if mt > 44.5: break
-        place(bell(D(n), .6), mt, .06, pan=-.15); mt += d*B
-for k in range(6): place(bark(560 + 40*k), 29.6 + k*.23, .07, pan=.2)
-# the blizzard and the whiteout
-place(wind(18, 1.0), 36.8, .14, pan=-.2); place(wind(10, .8), 44.8, .12, pan=.3)
-for tc in (41.4, 41.9, 42.5, 43.1): place(crack(), tc, .2, pan=.2)
-ding_t = 43.3; place(bell(D('A6'), 1.0), ding_t, .12); place(bell(D('E7'), .8), ding_t + .07, .08)
-# 4 · Nome is saved (50.3–55): a big bright chord and a cheer
-place(cheer(3.2), 51.9, .5)
-for n in ['D4','F#4','A4','D5']: place(strings([D(n)], 4.5), 50.4, .12)
-for j, n in enumerate(['D5','F#5','A5','D6']): place(bell(D(n), 1.4), 53.4 + j*.1, .1)
-place(kick(), 53.45, .5)
-# 5 · the statue and the twist (55–61.6): soft, warm piano
-for j, (n, tt) in enumerate([('D4',55.2),('F#4',55.7),('A4',56.2),('D5',56.7),('B3',57.7),('D4',58.2),('G4',58.7),('B4',59.2),('A3',59.9),('E4',60.2),('A4',60.5),('C#5',60.8)]):
-    place(piano(D(n), 2.0), tt, .12)
-place(strings([D('D4'),D('F#4'),D('A4')], 3.6), 58.0, .08)
+def heart(t0, t1, gap=.9, gain=.5):
+    t = t0
+    while t < t1:
+        place(kick()*.9, t, gain); place(kick()*.6, t + .22, gain*.7); t += gap
+def tick(t0, t1, gain=.05):
+    t = t0; k = 0
+    while t < t1: place(noise_burst(.012, lo=1, decay=.003), t, gain*(1 if k%2 else .7), pan=.35); t += .5; k += 1
+def boom(t0, g=.5):
+    tt = np.arange(int(SR*1.6))/SR; f = 55*np.exp(-tt*1.2)+28
+    place(np.sin(2*np.pi*np.cumsum(f)/SR)*np.exp(-tt*2.2), t0, g)
+    place(noise_burst(.5, lo=60, decay=.2), t0, g*.4)
+def sting(t0, notes, g=.12, d=1.4):
+    boom(t0, .45); place(strings([D(n) for n in notes], d), t0, g)
+def tom(f=110):
+    tt = np.arange(int(SR*.3))/SR; ff = f*np.exp(-tt*6)+f*.6
+    return np.sin(2*np.pi*np.cumsum(ff)/SR)*np.exp(-tt*9)
+def ostinato(t0, t1, root='D2', gain=.16, step=.3):
+    t = t0; k = 0; pat = [0,0,3,0,5,0,3,2]
+    while t < t1:
+        place(pluck(D(root)*2**(pat[k%8]/12)*2, .35, .2), t, gain); t += step; k += 1
+# 1 · the sickroom (0–15): heartbeat, ticking clock, dark drone, a thin high string, a minor music box
+heart(.0, 15.0, .9, .42); tick(.25, 15.0, .05)
+place(drone(D('D2'), 15.4), 0, .2); place(strings([D('A4')], 15.0), .2, .04)
+mt = 1.0
+for n, d in [('D5',1),('F5',1),('E5',1),('C#5',2),('D5',1),('A4',1),('A#4',1),('A4',2)]:
+    place(bell(D(n), 1.2), mt, .045); mt += d*.7
+sting(3.25, ['D3','F3','G#3'])           # "were dying"
+sting(8.35, ['D3','F3','A3'], .1)        # diphtheria
+sting(13.13, ['C#3','E3','G3'], .1)      # medicine had run out
+# 2 · the map (15–27.3): a tense ostinato, stingers on every "But…"
+ostinato(15.06, 27.3, 'D2', .15); tick(15.06, 27.3, .04)
+place(drone(D('D2'), 12.5), 15.0, .12)
+sting(15.63, ['D3','G#3']); sputter(16.4)
+chug(18.5, 20.4, .08); place(whistle_train(.9), 18.6, .07)
+sting(20.68, ['C3','D#3','F#3'])
+for k in range(8): place(bell(D(['D5','F5','A5','D6','A5','F5','A5','D6'][k]), .6), 24.8 + k*.3, .05)
+# 3 · the race (27.3–31.9): driving toms and wind
+B = .29; t = 27.3; k = 0
+while t < 41.7:
+    place(tom(95 if k%4==0 else 130), t, .32 if k%2==0 else .18, pan=(-.2 if k%2 else .2)); 
+    if k%4==0: place(kick(), t, .3)
+    t += B; k += 1
+ostinato(27.3, 41.7, 'D2', .17, .145)
+place(wind(14.6, .8), 27.2, .09)
+# 4 · the sea ice (32–41.7): the storm hits; the ice cracks
+sting(32.05, ['D3','F3','G#3','B3'], .14, 2.0); place(wind(10, 1.0), 31.9, .14, pan=-.3)
+place(strings([D('D4'),D('D#4')], 7.5), 34.6, .07)
+for tc in (39.1, 39.55, 40.1, 40.7, 41.1): place(crack(), tc, .28, pan=.15); 
+boom(39.1, .5)
+# 5 · the whiteout and the flip (41.7–48.3): roaring wind; a crash; then just a heartbeat
+place(wind(7.5, 1.0), 41.6, .2, pan=.2)
+place(strings([D('D3'),D('G#3')], 2.2), 41.8, .08)
+boom(43.85, .7); place(noise_burst(.7, lo=8, decay=.25), 43.85, .35); place(crack(), 43.9, .3)
+heart(45.7, 51.0, .75, .5); place(drone(D('D2'), 5.5), 45.6, .15)
+# 6 · the dig (48.3–52): scraping snow, faster heart, then release
+for k in range(18): place(noise_burst(.12, lo=5, decay=.05), 48.3 + k*.13, .09, pan=-.1)
+place(sweep(200, 900, .5)*np.linspace(0,1,int(SR*.5)), 50.4, .05)
+for j, n in enumerate(['D4','F#4','A4','D5']): place(strings([D(n)], 3.0), 50.7 + j*.05, .09)
+for j, n in enumerate(['A5','D6','F#6']): place(bell(D(n), 1.2), 50.75 + j*.1, .1)
+# 7 · into Nome (52.4–61.4): hope: warm strings in D major, bells, a cheer
+for k, ch in enumerate([['D3','F#3','A3'],['G3','B3','D4'],['A3','C#4','E4'],['D3','F#3','A3','D4']]):
+    place(strings([D(n) for n in ch], 2.4), 52.4 + k*2.0, .09)
+    place(pluck(D(ch[0])/2, 1.0, .3), 52.4 + k*2.0, .2)
+mt = 53.0
+for n, d in [('A4',1),('D5',1),('F#5',1),('E5',1),('D5',2),('B4',1),('D5',1),('A5',2),('F#5',2)]:
+    place(bell(D(n), .9), mt, .07); mt += d*.45
+place(cheer(3.0), 56.9, .45); place(kick(), 59.45, .4)
+for j, n in enumerate(['D5','F#5','A5','D6']): place(bell(D(n), 1.4), 59.5 + j*.1, .1)
+# 8 · the statue and the twist (61.4–65.8): soft piano, a breath of silence, then a warm, bittersweet chord
+for n, tt in [('D4',61.4),('F#4',61.8),('A4',62.2)]: place(piano(D(n), 1.6), tt, .11)
+for n in ['B3','D4','F#4','A4']: place(piano(D(n), 3.0), 63.15, .1)
+place(strings([D('B3'),D('D4'),D('F#4')], 2.6), 63.2, .07)
+for n in ['G3','B3','D4','G4']: place(piano(D(n), 2.5), 64.6, .1)
 
 mix = np.stack([L, R], 1)
 mix[:int(SR*.02)] *= np.linspace(0,1,int(SR*.02))[:,None]
-mix[-int(SR*.6):] *= np.linspace(1,0,int(SR*.6))[:,None]
+mix[-int(SR*.5):] *= np.linspace(1,0,int(SR*.5))[:,None]
 mix = mix/np.max(np.abs(mix))*0.89
-out = sys.argv[1] if len(sys.argv) > 1 else "serum.wav"
+out = sys.argv[1] if len(sys.argv) > 1 else "serum2.wav"
 with wave.open(out,'wb') as wv:
     wv.setnchannels(2); wv.setsampwidth(2); wv.setframerate(SR); wv.writeframes((mix*32767).astype('<i2').tobytes())
 print("wrote", out)

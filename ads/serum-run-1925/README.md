@@ -1,35 +1,42 @@
 # "The 1925 Serum Run": Balto and Togo
 
-A 61.6 s history video with a voiceover, in two formats:
+A 65.8 s history video with a voiceover, in two formats:
 
 - `serum-run-1925-vertical.mp4`: 1080×1920 (Shorts, Reels, TikTok)
 - `serum-run-1925-square.mp4`: 1080×1080 (feed posts)
 
-Title, description and pinned comment are in [caption.md](caption.md). As with the fennec fox video, there's no end card and no logo tag: it ends on the Togo twist.
+Title, description and pinned comment are in [caption.md](caption.md). There's no end card and no logo tag: it ends on the Togo twist.
+
+Take 2 is built for danger:
+- It opens on a sick child in bed, by candlelight, with a ticking clock and a worried mother.
+- A heartbeat-red pulse at the screen edges and a day/mile countdown keep the pressure on.
+- There's camera shake in the storm, and black water opens behind Togo's sled on the sea ice.
+- In the whiteout the sled flips and the medicine is lost, until Kaasen digs it out with his bare hands.
+- Before the twist, it cuts back to the child, sitting up and well.
+
+The music is dark and tense: a heartbeat, a ticking clock, low strings, a pulsing ostinato, war-drum toms and a stinger on every "But…". It turns warm only when the medicine is found.
 
 ## The story, as told (voiceover time)
 
-The format follows a problem → "So…" → "But…" chain. Captions follow the voice word by word, with red labels for each problem and cyan labels for each fix.
-
 | Time | Line | Picture |
 |---|---|---|
-| 0.0 | "In 1925, a town in Alaska was running out of time… and only dogs could save it." | Nome at night, northern lights, stamp "NOME, ALASKA · JANUARY 1925" |
-| 7.3 | Children catching diphtheria; the town's medicine runs out | ⚠ DIPHTHERIA OUTBREAK, MEDICINE: 0 |
-| 12.5 | Doctors find more, a thousand miles away | Map of Alaska, Nome ↔ Anchorage arc |
-| 16.3 | Planes can't fly in the deep freeze → the medicine goes by train | Paper biplane grounded (−50°F), paper train Anchorage → Nenana |
-| 21.1 | The tracks end 674 miles short → 20 mushers and about 150 dogs form a relay | Relay route Nenana → Nome draws in stop by stop |
-| 29.5 | Fifty below, dark most of the day → wrapped in fur, run day and night | Sled team in a night forest, bundle wrapped in fur |
-| 37.0 | A blizzard coming → Togo crosses the frozen sea ice, saving a day | Norton Sound sea ice, cracks, storm; TOGO label |
-| 45.0 | In a whiteout, Balto leads the final run into Nome | Whiteout; BALTO label |
-| 50.4 | Five and a half days later, the medicine arrives. Nome is saved. | Arrival in Nome, townspeople cheering |
-| 55.2 | Balto got a statue in Central Park… but Togo ran the longest, most dangerous stretch | Bronze paper statue, then Togo, with a comparison card (Balto: final 53 miles · Togo: about 260 miles) |
+| 0.0 | "In 1925, children in Nome, Alaska were dying… and the only cure was a thousand miles away." | Sickroom: child in bed, candle, clock, stamp "NOME, ALASKA · JANUARY 1925" |
+| 8.4 | Diphtheria closes off your throat; the town's medicine has run out | ⚠ DIPHTHERIA: IT CLOSES THE THROAT · MEDICINE: 0 |
+| 15.6 | Planes can't fly at fifty below → the cure goes by train | Map of Alaska: biplane grounded, train Anchorage → Nenana |
+| 20.7 | The tracks end 674 miles short → 20 mushers and 150 sled dogs | Relay route Nenana → Nome draws in |
+| 27.3 | Raced across Alaska, day and night, in the dark | Night forest run, DAY / MILES LEFT countdown |
+| 32.1 | A deadly blizzard → Togo's shortcut across the frozen sea, on ice that could break | Storm on Norton Sound, cracks, black water opening behind the sled; TOGO label |
+| 41.8 | In a whiteout the last sled flips; the medicine vanishes into the snow | Sled flips, the bundle is lost; ✗ MEDICINE LOST |
+| 48.3 | The musher digs with his bare hands… until he finds it | Kaasen digging; ✓ FOUND IT |
+| 52.4 | Balto leads them into Nome. 5½ days, 674 miles. The children were saved. | Arrival, crowd and children cheering; the child sitting up, well |
+| 61.4 | Balto got a statue… but Togo ran the hardest miles of all | Bronze statue, then Togo, with a comparison card |
 
 The facts:
-- Nome's diphtheria outbreak was in January 1925.
+- Nome's diphtheria outbreak was in January 1925, and children died in it.
 - Antitoxin came by train from Anchorage to Nenana, then by dog-sled relay over about 674 miles in 5½ days.
 - About 20 mushers and roughly 150 dogs took part, in temperatures around −50°F.
-- Togo, with Leonhard Seppala, crossed Norton Sound. Their total run, out from Nome and back, was about 260 miles.
-- Balto, with Gunnar Kaasen, ran the last 53 miles into Nome on February 2, 1925.
+- Togo, with Leonhard Seppala, crossed Norton Sound; the sea ice there broke up soon after. Their total run, out from Nome and back, was about 260 miles.
+- Balto, with Gunnar Kaasen, ran the last 53 miles into Nome on February 2, 1925. In the storm Kaasen's sled overturned and the serum fell into the snow; he found it by digging with his bare hands.
 - Balto's statue in Central Park was unveiled in December 1925.
 
 ## How it's made

@@ -2,22 +2,23 @@
 
 ## Title (YouTube Shorts)
 
-The Dogs Who Saved a Town: The 1925 Serum Run ❄️🐕 #shorts #history
+In 1925, These Dogs Raced Death Across Alaska ❄️🐕 #shorts #history
 
 ## Description
 
-In 1925, a town in Alaska was running out of time… and only dogs could save it. ❄️
+In 1925, children in Nome, Alaska were dying… and the only cure was a thousand miles away. ❄️
 
-Children in Nome were catching diphtheria, and the town's medicine had run out. The nearest supply was about 1,000 miles away. Planes couldn't fly in the deep freeze, and the railroad stopped 674 miles short.
+The disease was diphtheria, and the town's medicine had run out. Planes couldn't fly at fifty below, and the railroad stopped 674 miles short.
 
-So 20 mushers and about 150 sled dogs formed a relay, running the medicine day and night at 50 below zero.
+So 20 mushers and about 150 sled dogs raced the medicine across Alaska, day and night, in the dark.
 
-🐕 **Togo** led his team straight across the frozen sea ice of Norton Sound ahead of a blizzard, saving a whole day.
-🐕 **Balto** led the final run into Nome through a total whiteout.
+🐕 **Togo** took a shortcut straight across the frozen sea ice of Norton Sound, ahead of a deadly blizzard, on ice that could break at any moment.
+🐕 In a total whiteout, the last sled flipped and the medicine vanished into the snow. Musher Gunnar Kaasen dug for it with his bare hands… and found it.
+🐕 **Balto** led the final run into Nome.
 
-Five and a half days later, the medicine arrived, and Nome was saved.
+Five and a half days. 674 miles. The children were saved.
 
-Balto got a statue in New York's Central Park… but Togo ran the longest, most dangerous stretch of all: about 260 miles, compared with Balto's final 53.
+Balto got a statue in New York's Central Park… but Togo ran the hardest miles of all: about 260 miles, compared with Balto's final 53.
 
 👇 Team Togo or Team Balto? Tell me in the comments.
 
