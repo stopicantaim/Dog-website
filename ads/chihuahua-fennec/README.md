@@ -55,6 +55,10 @@ Both cuts end on the fennec fox reveal, with no end card and no logo tag in the 
 
 - It opens with a plane drop: a toy cargo plane flies over the desert, a hatch opens, and the Chihuahua tumbles out. The camera follows it down until it slams into the sand at 1.45 s, on "got dropped" (boom, beat drop, sand burst, camera shake, "SAND: 140°F"). Then its paws turn red and steam, and it yelps and leaps off the hot sand.
 - A survival timer counts down from 0:20 at the top and flips to "✓ SURVIVED" at the reveal.
+- The plane has its own story in the background:
+  - It sputters and trails smoke, then nosedives with a "MAYDAY!" tag.
+  - It crashes behind the dunes at 13.4 s (fireball, "BOOM!") just before the cut to the jackal, and the wreck smokes for the rest of the video.
+  - At the reveal, the pilot floats down under a parachute.
 - It keeps the paws, ears and jackal beats and the reveal, and drops the camouflage and water beats.
 - It re-uses lines of the same voiceover, re-timed. The scene is `fennec-c.html`. Its music is a punchier trap-style track in `soundtrack-c.py`: 808 bass, hi-hat rolls, a desert lead hook, and drops on each "So…" fix. The music is mixed about 7 dB under the voice and swells in the gaps.
 

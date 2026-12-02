@@ -226,11 +226,23 @@ ding(18.55)
 place(sweep(300, 1200, .18), 19.8, .1)
 place(bark(620), 22.4, .18)
 
+CRASH = 13.4
+# the plane's story: coughing engine, a whining nosedive, the crash, a crackling wreck, then the pilot's parachute and a slide whistle
+for tc in (3.3, 6.9, 9.6): 
+    for k in range(3): place(sweep(160, 90, .09, 'square')*.5, tc + k*.13, .05, pan=.5)
+    place(noise_burst(.12, lo=12, decay=.05), tc + .4, .06, pan=.5)
+place(sweep(1100, 240, 2.3)*np.linspace(.2,1,int(SR*2.3)), 11.1, .06, pan=-.2)
+place(prop_drone(2.3)*np.linspace(.4,1,int(SR*2.3)), 11.1, .06, pan=-.2)
+place(impact(), CRASH, .5); place(noise_burst(1.4, lo=30, decay=.5), CRASH, .35); place(b808(D('D1'), 1.4, glide=.4), CRASH, .35)
+for k in range(40): place(noise_burst(.02, lo=2, decay=.006), CRASH + .5 + k*.23 + (k%3)*.05, .025, pan=-.4)
+place(noise_burst(.06, lo=3, decay=.02), 19.6, .2)                             # parachute pop
+tt = np.arange(int(SR*1.4))/SR; place(np.sin(2*np.pi*np.cumsum(1500*np.exp(-tt*.6)*(1+.02*np.sin(2*np.pi*6*tt)))/SR)*np.minimum(1,tt/.05)*np.minimum(1,(1.4-tt)/.2), 19.7, .05, pan=-.3)
+
 mix = np.stack([L, R], 1)
 mix[:int(SR*.01)] *= np.linspace(0,1,int(SR*.01))[:,None]
 mix[-int(SR*.4):] *= np.linspace(1,0,int(SR*.4))[:,None]
 mix = np.tanh(mix/np.max(np.abs(mix))*1.4)/np.tanh(1.4)*0.89      # a little glue
-out = sys.argv[1] if len(sys.argv) > 1 else "fennec_c3.wav"
+out = sys.argv[1] if len(sys.argv) > 1 else "fennec_c4.wav"
 with wave.open(out,'wb') as wv:
     wv.setnchannels(2); wv.setsampwidth(2); wv.setframerate(SR); wv.writeframes((mix*32767).astype('<i2').tobytes())
 print("wrote", out)
