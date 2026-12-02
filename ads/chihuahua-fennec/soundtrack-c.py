@@ -3,17 +3,21 @@
 import numpy as np, wave, sys
 
 SR = 48000
-DUR = 23.6
+DUR = 28.7
 N = int(SR*DUR)
 L = np.zeros(N); R = np.zeros(N)
 rng = np.random.default_rng(7)
 
-def place(sig, t, gain=1.0, pan=0.0):
+def _place_raw(sig, t, gain=1.0, pan=0.0):
     i = int(t*SR); j = min(N, i+len(sig))
     if i >= N or j <= i: return
     s = sig[:j-i]*gain
     L[i:j] += s*np.cos((pan+1)*np.pi/4)*1.41
     R[i:j] += s*np.sin((pan+1)*np.pi/4)*1.41
+SHIFT_ON = True
+def place(sig, t, gain=1.0, pan=0.0):
+    if SHIFT_ON and t >= 14.0: t += 5.06
+    _place_raw(sig, t, gain, pan)
 
 def env(n, a=.005, r=.3):
     t = np.arange(n)/SR
@@ -255,11 +259,20 @@ place(sweep(520, 330, .18), 8.45, .1); place(sweep(400, 250, .3), 8.68, .1)     
 place(noise_burst(.15, lo=10, decay=.05), 20.45, .25); place(sweep(400, 1600, .25), 20.45, .08)   # crate bursts
 for j, n in enumerate(['A5','C#6','E6']): place(bell(D(n), .8), 20.7 + j*.08, .08)
 
+# the camouflage beat (14.25–19.06), written on the new timing
+SHIFT_ON = False
+place(buzz(), 14.25, .08)
+bars(14.25, 15.6, 1, 'D#1'); place(riser(.3), 15.55, .14)
+place(impact(), 15.85, .35); bars(15.85, 19.0, 3); hook(15.85, 19.0, .1); stabs(15.85, 19.0, .07)
+shimmer(15.95); ding(17.9)
+place(whoosh(.35), 19.0, .2)
+SHIFT_ON = True
+
 mix = np.stack([L, R], 1)
 mix[:int(SR*.01)] *= np.linspace(0,1,int(SR*.01))[:,None]
 mix[-int(SR*.4):] *= np.linspace(1,0,int(SR*.4))[:,None]
 mix = np.tanh(mix/np.max(np.abs(mix))*1.4)/np.tanh(1.4)*0.89      # a little glue
-out = sys.argv[1] if len(sys.argv) > 1 else "fennec_c6.wav"
+out = sys.argv[1] if len(sys.argv) > 1 else "fennec_c7.wav"
 with wave.open(out,'wb') as wv:
     wv.setnchannels(2); wv.setsampwidth(2); wv.setframerate(SR); wv.writeframes((mix*32767).astype('<i2').tobytes())
 print("wrote", out)

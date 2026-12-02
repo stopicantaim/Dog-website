@@ -68,7 +68,7 @@ Both cuts end on the fennec fox reveal, with no end card and no logo tag in the 
 - When the plane explodes, the dog spins round to look at it, with an "UH OH…" bubble.
 
 These extras are in the paper version only.
-- It keeps the paws, ears and jackal beats and the reveal, and drops the camouflage and water beats.
+- It keeps the paws, ears, camouflage and jackal beats and the reveal, and drops the water beat. The paper cut is 28.7 s; the 3D cut has no camouflage beat and is 23.6 s.
 - It re-uses lines of the same voiceover, re-timed. The scene is `fennec-c.html`. Its music is a punchier trap-style track in `soundtrack-c.py`: 808 bass, hi-hat rolls, a desert lead hook, and drops on each "So…" fix. The music is mixed about 7 dB under the voice and swells in the gaps.
 
 It's logged as test 3-C in the Hook Test Tracker.
