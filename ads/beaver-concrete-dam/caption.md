@@ -11,7 +11,7 @@ This beaver came home early… and found another beaver in his dam. 💔
 Twelve years of chewing logs, and his wife leaves him for a guy with a bigger tail. So he walks out with one stick and makes a promise: never again with wood. This time… CONCRETE. 🏗️
 
 How you actually build a concrete dam:
-1️⃣ Blast tunnels through the canyon walls and send the whole river around.
+1️⃣ Blast tunnels through the hillside and send the whole river around.
 2️⃣ Build two temporary dams (cofferdams) to keep the work site bone dry.
 3️⃣ Dig past the mud and gravel, all the way down to solid bedrock.
 4️⃣ Pour the concrete in giant blocks, never all at once. Concrete gets hot as it hardens: pour the Hoover Dam in one piece and it would take about 125 years to cool, and it would crack. So you run cold water pipes through every block.
