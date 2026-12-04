@@ -89,8 +89,8 @@ const WORDS = []; LINES.forEach((L0,li)=>{ (SPLIT[li] || [L0]).forEach(([a,b,txt
   ws.forEach(w=>{ const d = (b-a)*(w.length+3)/tot; WORDS.push({t:acc, e:acc+d, w, li}); acc += d; }); }); });
 
 // ── world layout ──
-const WALL = 8, CHW = 3, BANK = .25, W0 = -.05, BED = -1, DAM_UP = -2, D0 = -3, LIFT = 1.5, NL = 10, NC = 8, DAM_TOP = D0 + NL*LIFT;
-const thick = y => lerp(5.4, 1.9, clamp((y-D0)/(DAM_TOP-D0)));
+const WALL = 8, CHW = 3, BANK = .25, W0 = -.05, BED = -1, DAM_UP = -2, D0 = -3, LIFT = 1.5, NL = 5, NC = 16, DAM_HALF = 20.8, CWID = 2.6, DAM_TOP = D0 + NL*LIFT;
+const thick = y => lerp(4.4, 1.9, clamp((y-D0)/(DAM_TOP-D0)));
 const LODGE = new T.Vector3(-1.9, -.35, 13);
 
 // sky + haze
@@ -108,9 +108,12 @@ const strata = canvasTex(256, 512, (g,w,h)=>{ const pal = ["#8d939b","#7f868f","
 const wallM = new T.MeshStandardMaterial({map:strata, roughness:1, side:T.DoubleSide});
 const wallTopM = M("#6aa04a", 1);
 // open valley: rolling grassy hills rise from both banks; two hill shoulders hold the ends of the dam
+const ss = x => { x = clamp(x); return x*x*(3-2*x); };
+const startAt = z => 30*ss((Math.abs(z - .7) - 7)/10);            // the valley pinches in where the dam goes
 const hillH = (d, z, s) => { const n = 1.4*Math.sin(z*.09 + d*.15 + s) + .9*Math.sin(z*.23 - d*.31 + 2*s) + .5*Math.sin(z*.6 + d*.7);
-  let h = BANK + .15*n*clamp(d/4) + (8 + n)*(1 - Math.exp(-Math.max(0,d-62)/22)) + .04*Math.max(0,d - 90);
-  return h; };
+  const far = BANK + .15*n*clamp(d/4) + (8 + n)*(1 - Math.exp(-Math.max(0,d-62)/22)) + .04*Math.max(0,d - 90);
+  const u = clamp((d - startAt(z))/11), near = BANK + (9 + .6*n)*u*u*(3 - 2*u);
+  return Math.max(near, far); };
 const hillTex = canvasTex(256, 256, (g,w,h)=>{ g.fillStyle = "#79b24d"; g.fillRect(0,0,w,h);
   for(let i=0;i<70;i++){ const x = rnd()*w, y = rnd()*h, r = 10 + rnd()*40; const gr = g.createRadialGradient(x,y,0,x,y,r); const c = rnd()<.5 ? "95,150,60" : "140,190,90";
     gr.addColorStop(0,"rgba("+c+",.6)"); gr.addColorStop(1,"rgba("+c+",0)"); g.fillStyle = gr; g.fillRect(x-r,y-r,2*r,2*r); }
@@ -118,7 +121,7 @@ const hillTex = canvasTex(256, 256, (g,w,h)=>{ g.fillStyle = "#79b24d"; g.fillRe
   for(let i=0;i<40;i++){ g.fillStyle = ["#fff6c8","#ffd2e8","#ffffff"][i%3]; g.beginPath(); g.arc(rnd()*w, rnd()*h, 1.4, 0, 7); g.fill(); } }, 1, 1);
 const hillM = new T.MeshStandardMaterial({map:hillTex, roughness:1, side:T.DoubleSide});
 for(const s of [-1,1]){
-  const Z0 = -160, Z1 = 80, NZ = 200, ND = 70, DMAX = 170;
+  const Z0 = -220, Z1 = 80, NZ = 260, ND = 80, DMAX = 170;
   const pos = [], uv = [], idx = [];
   for(let iz=0; iz<=NZ; iz++){ const z = Z0 + (Z1-Z0)*iz/NZ;
     for(let id=0; id<=ND; id++){ const d = DMAX*Math.pow(id/ND, 1.6); const x = s*(WALL + d);
@@ -130,7 +133,8 @@ for(const s of [-1,1]){
 }
 const groundY = (x, z) => Math.abs(x) <= WALL ? BANK : hillH(Math.abs(x) - WALL, z, x > 0 ? 1.7 : 0);
 // rock outcrops in the hillside where the diversion tunnels go in
-[-14, 9].forEach(z=>{   for(let k=0;k<4;k++){ const b = mk(new T.DodecahedronGeometry(.35 + rnd()*.35, 0), M(["#8d939b","#7a8089","#a3a8ad"][k%3], 1), -WALL + .3, BANK + .2, z + (k<2 ? -1.8 - rnd()*.6 : 1.8 + rnd()*.6)); b.rotation.set(rnd()*3, rnd()*3, 0); } });
+const PORTALS = [-8.5, 8.0], PX = PORTALS.map(z=>-(WALL + startAt(z) + 2.2)), PY = PORTALS.map((z,k)=>groundY(PX[k], z));
+PORTALS.forEach((z,k)=>{   for(let j=0;j<4;j++){ const b = mk(new T.DodecahedronGeometry(.35 + rnd()*.35, 0), M(["#8d939b","#7a8089","#a3a8ad"][j%3], 1), PX[k] + .4, PY[k] + .1, z + (j<2 ? -1.8 - rnd()*.6 : 1.8 + rnd()*.6)); b.rotation.set(rnd()*3, rnd()*3, 0); } });
 for(const s of [-1,1]) for(let z=-106; z<66; z+=5){ if(rnd() < .4 && !(s < 0 && z > 6) && Math.abs(z) > 5){ const r = mk(new T.DodecahedronGeometry(.35 + rnd()*.5, 0), M(["#8d939b","#7a8089","#a3a8ad"][(rnd()*3)|0], 1), s*(WALL - .3 - rnd()*.6), BANK + .15, z + rnd()*5); r.rotation.set(rnd()*3, rnd()*3, 0); } }
 // pine forest along both rims, and snowy mountains far up the valley
 { const trunkG = new T.CylinderGeometry(.18,.24,1.6,6); trunkG.translate(0,.8,0);
@@ -140,12 +144,13 @@ for(const s of [-1,1]) for(let z=-106; z<66; z+=5){ if(rnd() < .4 && !(s < 0 && 
   const m4 = new T.Matrix4(), q = new T.Quaternion(), sc = new T.Vector3(), p = new T.Vector3(); let n = 0;
   while(n < N){ const s = rnd() < .5 ? -1 : 1, z = -140 + rnd()*205, x = s*(WALL + 2.5 + Math.pow(rnd(),1.2)*55), k = .7 + rnd()*.9;
     if(Math.abs(z - .7) < 7 && Math.abs(x) < WALL + 9) continue;
+    if(z < -1 && groundY(x, z) < 7.2) continue;
     if(Math.abs(x) < WALL + 10 && z > 6 && z < 26 && x < 0) continue;            // keep the meadow behind the lodge open
     p.set(x, groundY(x, z) - .2, z); q.setFromAxisAngle(new T.Vector3(0,1,0), rnd()*6); sc.set(k, k*(.9+rnd()*.5), k); m4.compose(p, q, sc);
     trunks.setMatrixAt(n, m4); cones.forEach(c=>c.setMatrixAt(n, m4)); n++; }
   [trunks, ...cones].forEach(m=>{ m.castShadow = true; m.receiveShadow = true; scene.add(m); });
   // a few pines down on the banks, away from the action
-  for(let k=0;k<26;k++){ const s = k%2 ? 1 : -1, z = -100 + rnd()*150; if(Math.abs(z) < 9 || (s<0 && z > 6 && z < 24)) continue; const x = s*(WALL - .9 - rnd()*1.5), t = .45 + rnd()*.3;
+  for(let k=0;k<26;k++){ const s = k%2 ? 1 : -1, z = -100 + rnd()*150; if(Math.abs(z) < 9 || z < -1 || (s<0 && z > 6 && z < 24)) continue; const x = s*(WALL - .9 - rnd()*1.5), t = .45 + rnd()*.3;
     const g = new T.Group(); g.position.set(x, BANK, z); g.scale.setScalar(t); g.add(new T.Mesh(trunkG, M("#6b4a30",1))); coneG.forEach((c,j)=>g.add(new T.Mesh(c, M(greens[j],.95)))); g.traverse(o=>{ if(o.isMesh) o.castShadow = true; }); scene.add(g); }
   const rockM = M("#7d8794", 1), snowM = M("#f4f8fb", .9);
   [[-60,-190,70,46],[-10,-215,85,60],[45,-195,75,50],[95,-170,60,38],[-110,-165,60,36]].forEach(([x,z,r,h])=>{
@@ -169,20 +174,20 @@ const gravel = mk(boxB(CHW*2, 1, 12.4), M("#a7977d",1), 0, -3, 0);
 const mud = mk(boxB(CHW*2, 1, 12.4), M("#5b4130",1), 0, -2, 0);
 
 // the river (and later the reservoir): one wavy sheet whose level changes along its length
-const waterGeo = new T.PlaneGeometry(WALL*2, 176, 32, 352); waterGeo.rotateX(-Math.PI/2); waterGeo.translate(0,0,-22);
+const waterGeo = new T.PlaneGeometry(120, 266, 96, 300); waterGeo.rotateX(-Math.PI/2); waterGeo.translate(0,0,-67);
 const WX0 = Float32Array.from(waterGeo.attributes.position.array);
 const water = new T.Mesh(waterGeo, new T.MeshStandardMaterial({color:col("#3d9ab4"), roughness:.22, metalness:.1})); water.receiveShadow = true; scene.add(water);
 const streaks = []; for(let k=0;k<46;k++){ const m = new T.Mesh(new T.PlaneGeometry(.05,.7), new T.MeshBasicMaterial({color:0xffffff, transparent:true, opacity:.55})); m.rotation.x = -Math.PI/2; scene.add(m); streaks.push({m, x:(rnd()-.5)*5.2, z0:rnd()*120, sp:1.6 + rnd()*1.2}); }
 const LV = {dryUp:0, dryDn:0, resv:-9};
 function levelAt(z){ let L = W0;
-  if(Math.abs(z) < 6.2){ const d = z < 0 ? LV.dryUp : LV.dryDn; L = d < 1 ? lerp(W0, BED - .25, d) : -6.5; }
+  if(Math.abs(z) < 5.2){ const d = z < 0 ? LV.dryUp : LV.dryDn; L = d < 1 ? lerp(W0, BED - .25, d) : -6.5; }
   if(z < DAM_UP) L = Math.max(L, LV.resv);
   return L; }
 function updateWater(t){ const p = waterGeo.attributes.position;
   for(let i=0;i<p.count;i++){ const x = WX0[i*3], z = WX0[i*3+2]; const L = levelAt(z), calm = L > 2 ? .5 : 1;
     p.setY(i, L + calm*(.03*Math.sin(z*1.3 - t*3.2 + x*.4) + .02*Math.sin(x*2.1 + t*1.7))); }
   p.needsUpdate = true; waterGeo.computeVertexNormals();
-  streaks.forEach(s=>{ const z = -70 + ((s.z0 + t*s.sp*2) % 120); const L = levelAt(z); s.m.position.set(s.x, L + .04, z); s.m.visible = L > -.5 && L < 1 && !(Math.abs(z) < 6.4 && (LV.dryUp > 0 || LV.dryDn > 0)); }); }
+  streaks.forEach(s=>{ const z = -70 + ((s.z0 + t*s.sp*2) % 120); const L = levelAt(z); s.m.position.set(s.x, L + .04, z); s.m.visible = L > -.5 && L < 1 && !(Math.abs(z) < 5.4 && (LV.dryUp > 0 || LV.dryDn > 0)); }); }
 
 // ── the old stick lodge ──
 const lodge = new T.Group(); lodge.position.copy(LODGE); scene.add(lodge);
@@ -204,14 +209,13 @@ const bouquet = new T.Group(); scene.add(bouquet); bouquet.visible = false;
   const st = new T.Mesh(new T.CylinderGeometry(.015,.015,.35,6), M("#4f8a2a",.8)); st.rotation.z = Math.PI/2; st.position.set(.2,.02,0); bouquet.add(st); }
 
 // ── step 1: diversion tunnels; step 2: cofferdams ──
-const PORTALS = [-14, 9];
-const portals = PORTALS.map(z=>{ const g = new T.Group(); g.position.set(-WALL + .03, BANK, z); g.rotation.y = Math.PI/2; scene.add(g);
+const portals = PORTALS.map((z,k)=>{ const g = new T.Group(); g.position.set(PX[k], PY[k] - .1, z); g.rotation.y = Math.PI/2; scene.add(g);
   const hole = new T.Mesh(new T.CircleGeometry(1.25,28,0,Math.PI), M("#140c08",1)); g.add(hole);
   const ring = new T.Mesh(new T.TorusGeometry(1.3,.17,8,28,Math.PI), M("#c3bcae",.85)); ring.castShadow = true; g.add(ring);
   g.scale.setScalar(.001); return g; });
 const puffs = []; for(let k=0;k<24;k++){ const m = new T.Mesh(new T.SphereGeometry(.5,12,8), new T.MeshStandardMaterial({color:col(k%4 ? "#d9b48a" : "#fff1c8"), transparent:true, roughness:1, depthWrite:false})); m.visible = false; scene.add(m); puffs.push(m); }
 const cofM = M("#8a6a48", 1);
-const coffers = [-6.6, 6.6].map(z=>{ const g = new T.Group(); g.position.set(0, BED - .02, z); scene.add(g);
+const coffers = [-4.6, 4.6].map(z=>{ const g = new T.Group(); g.position.set(0, BED - .02, z); scene.add(g);
   const b = new T.Mesh(boxB(CHW*2 + .6, 1.75, 1.9), cofM); b.castShadow = b.receiveShadow = true; g.add(b);
   for(let k=0;k<9;k++){ const r = new T.Mesh(new T.DodecahedronGeometry(.22 + rnd()*.18, 0), M(["#9a9389","#857d72","#b1a99c"][k%3], .9)); r.position.set(-2.8 + k*.7, 1.75, (rnd()-.5)*1.2); r.castShadow = true; g.add(r); }
   g.scale.set(1,.001,1); return g; });
@@ -220,35 +224,29 @@ const coffers = [-6.6, 6.6].map(z=>{ const g = new T.Group(); g.position.set(0, 
 const concTex = canvasTex(128, 128, (g,w,h)=>{ g.fillStyle = "#cfc9be"; g.fillRect(0,0,w,h);
   for(let i=0;i<900;i++){ g.fillStyle = "rgba("+(90+rnd()*80|0)+","+(90+rnd()*70|0)+","+(80+rnd()*60|0)+",.25)"; g.fillRect(rnd()*w, rnd()*h, 1+rnd()*2, 1+rnd()*2); }
   g.strokeStyle = "rgba(80,70,60,.25)"; g.lineWidth = 1; for(let y=21;y<h;y+=21){ g.beginPath(); g.moveTo(0,y); g.lineTo(w,y); g.stroke(); } });
-const colX0 = i => i===0 ? -WALL - .6 : -WALL + i*2, colX1 = i => i===NC-1 ? WALL + .6 : -WALL + (i+1)*2;
+const colX0 = i => -DAM_HALF + i*CWID, colX1 = i => -DAM_HALF + (i+1)*CWID, NOTCH = 10;
 const blocks = [];
-for(let j=0;j<NL;j++) for(const par of [0,1]) for(let i=0;i<NC;i++){ if((i+j)%2 !== par) continue; if(i===NC-1 && j===NL-1) continue;   // the notch is the spillway
+for(let j=0;j<NL;j++) for(const par of [0,1]) for(let i=0;i<NC;i++){ if((i+j)%2 !== par) continue; if(i===NOTCH && j===NL-1) continue;   // the notch is the spillway
+  { const xc = (colX0(i)+colX1(i))/2, gnd = Math.max(groundY(colX0(i), .7), groundY(colX1(i), .7)) ; if(Math.abs(xc) > WALL && D0 + (j+1)*LIFT < Math.min(groundY(colX0(i), .7), groundY(colX1(i), .7)) - .1) continue; }
   const y0 = D0 + j*LIFT, d = thick(y0 + LIFT/2), x0 = colX0(i), x1 = colX1(i);
   const m = new T.Mesh(boxB(x1-x0-.06, LIFT-.05, d), new T.MeshStandardMaterial({map:concTex, roughness:.92, emissive:col("#ff5a1a"), emissiveIntensity:0}));
   m.position.set((x0+x1)/2, y0, DAM_UP + d/2); m.castShadow = m.receiveShadow = true; m.visible = false; scene.add(m); blocks.push({m, i, j}); }
-const blocksA = blocks.filter(b=>b.j<5), blocksB = blocks.filter(b=>b.j>=5);
+const blocksA = blocks.filter(b=>b.j<3), blocksB = blocks.filter(b=>b.j>=3);
 blocksA.forEach((b,k)=>{ b.tb = lerp(K(17)+1.2, E(18)-.4, k/(blocksA.length-1)); b.phase = 0; });
 blocksB.forEach((b,k)=>{ b.tb = lerp(K(23)+.5, E(23)-.6, k/(blocksB.length-1)); b.phase = 1; });
 const DAM_DONE = E(23);
 const pipes = []; for(let j=0;j<NL;j++){ const yc = D0 + j*LIFT + LIFT/2;
-  const p = new T.Mesh(new T.CylinderGeometry(.1,.1,WALL*2 - .2,10), new T.MeshStandardMaterial({color:col("#2f8cff"), roughness:.4, emissive:col("#1a5fd0"), emissiveIntensity:.35}));
+  const p = new T.Mesh(new T.CylinderGeometry(.1,.1,DAM_HALF*2 - .2,10), new T.MeshStandardMaterial({color:col("#2f8cff"), roughness:.4, emissive:col("#1a5fd0"), emissiveIntensity:.35}));
   p.rotation.z = Math.PI/2; p.position.set(0, yc, DAM_UP + thick(yc) + .06); p.visible = false; scene.add(p);
   const lastT = Math.max(...blocks.filter(b=>b.j===j).map(b=>b.tb));
-  pipes.push({m:p, t0: j < 5 ? K(23)+.2 + j*.14 : lastT + .45}); }
-// grassy embankments at both ends of the dam: they rise with it, so the valley is open until the dam goes up
-const banks2 = [-1,1].map(sd=>{ const g = new T.PlaneGeometry(26, 16, 52, 32); g.rotateX(-Math.PI/2); const P = g.attributes.position;
-  for(let i=0;i<P.count;i++){ const lx = P.getX(i) + 13, z = P.getZ(i) + .7; const d = lx/26;                       // d: 0 at the dam end → 1 out in the meadow
-    const along = Math.pow(1 - d, 1.7), zf = Math.pow(Math.cos(clamp(Math.abs(z - .7)/8)*Math.PI/2), .7)*clamp(1 - Math.max(0, Math.abs(z-.7) - 4)/4 + .0);
-    P.setY(i, along*zf); P.setX(i, sd*(WALL - .3 + lx)); P.setZ(i, z); }
-  g.computeVertexNormals(); if(sd < 0){ const nn = g.attributes.normal; for(let i=0;i<nn.count;i++) if(nn.getY(i) < 0) nn.setXYZ(i, -nn.getX(i), -nn.getY(i), -nn.getZ(i)); }
-  const m = new T.Mesh(g, hillM); m.position.y = BANK - .05; m.scale.y = .001; m.castShadow = m.receiveShadow = true; scene.add(m); return m; });
+  pipes.push({m:p, t0: j < 3 ? K(23)+.2 + j*.14 : lastT + .45}); }
 // "pour it in one piece": a single red-hot monolith that cracks
 const mono = (()=>{ const s = new T.Shape(); s.moveTo(DAM_UP, D0); s.lineTo(DAM_UP + thick(D0), D0); s.lineTo(DAM_UP + thick(DAM_TOP), DAM_TOP); s.lineTo(DAM_UP, DAM_TOP); s.closePath();
-  const g = new T.ExtrudeGeometry(s, {depth:WALL*2 + 1.2, bevelEnabled:false}); g.rotateY(-Math.PI/2); g.translate(WALL + .6, 0, 0);
+  const g = new T.ExtrudeGeometry(s, {depth:DAM_HALF*2, bevelEnabled:false}); g.rotateY(-Math.PI/2); g.translate(DAM_HALF, 0, 0);
   const m = new T.Mesh(g, new T.MeshStandardMaterial({map:concTex, color:col("#ff9a5a"), emissive:col("#ff3a0a"), emissiveIntensity:.45, roughness:.8, transparent:true, opacity:0})); m.visible = false; scene.add(m); return m; })();
 
 // ── step 5: spillway chute + the living room on the crest ──
-const SPX0 = colX0(NC-1) + .1, SPX1 = WALL - .05, LIP = D0 + (NL-1)*LIFT;
+const SPX0 = colX0(NOTCH) + .1, SPX1 = colX1(NOTCH) - .1, LIP = D0 + (NL-1)*LIFT;
 const spillTex = canvasTex(64, 256, (g,w,h)=>{ g.fillStyle = "#7fd2ea"; g.fillRect(0,0,w,h); for(let i=0;i<70;i++){ g.fillStyle = "rgba(255,255,255,"+(.3+rnd()*.6)+")"; g.fillRect(rnd()*w, rnd()*h, 1+rnd()*3, 10+rnd()*40); } }, 1, 2);
 const spill = (()=>{ const N = 30, pos = [], uv = [], idx = [];
   for(let k=0;k<=N;k++){ const s = k/N; let y, z;
@@ -392,9 +390,9 @@ function place(P, x, y, z, face, sc){ P.root.position.set(x,y,z); P.root.scale.s
 const cams = {
   open:[.7,1.55,20.8, -3.5,.8,14.4], hero:[-3.0,1.05,18.2, -4.3,.8,15.0], rival:[-.5,1.0,18.6, -1.9,.75,14.6],
   walkoff:[-3.6,1.35,20.6, -5.4,.8,15.2], concrete:[-5.5,1.15,17.9, -6.2,1.0,15.2],
-  over:[4.0,15.5,25, -3.4,0,-2.5], coffer:[6.2,10.5,15.5, 0,-.6,0], pit:[2.3,4.4,5.6, -1.0,-2.4,-2.2], pour:[4.0,6.5,17, 0,1.0,0], damWide:[3.0,8.5,44, 0,4.5,0],
-  dam:[4.5,9,31, 0,4.8,0], damHot:[3.5,7.5,27, 0,4.6,0], spill:[3.9,14.2,7.8, 6.0,11.2,-.8],
-  reveal0:[0,1.6,47, 0,7.2,0], reveal1:[0,2.5,37, 0,6.8,0], end0:[2.6,1.5,28, -1.8,4.6,8], end1:[2.2,1.4,26.5, -1.9,4.8,8],
+  over:[4.0,15.5,25, -3.4,0,-2.5], coffer:[6.2,10.5,15.5, 0,-.6,0], pit:[2.3,4.4,5.6, -1.0,-2.4,-2.2], pour:[4.0,6.5,17, 0,1.0,0], damWide:[3.0,5,36, 0,1.2,0],
+  dam:[4.5,6,26, 0,1.4,0], damHot:[3.5,4.8,21, 0,1.2,0], spill:[2.6,7.4,8.6, 5.6,3.4,-1.2],
+  reveal0:[0,1.2,34, 0,2.6,0], reveal1:[0,1.8,26, 0,2.4,0], end0:[2.6,1.5,28, -1.8,2.4,8], end1:[2.2,1.4,26.5, -1.9,2.6,8],
 };
 if(!portrait) Object.entries(cams).forEach(([n,v])=>{ const k = n==="open" ? 1.08 : .82; v[0] = v[3] + (v[0]-v[3])*k; v[1] = v[4] + (v[1]-v[4])*k; v[2] = v[5] + (v[2]-v[5])*k; });
 const CAMK = [[0,"open"],[K(2)-.3,"open"],[K(2)+.3,"hero"],[K(3)-.2,"hero"],[K(3)+.4,"rival"],[K(4)+.1,"rival"],[K(4)+.8,"walkoff"],[K(7)-.1,"walkoff"],[K(8)-.2,"concrete"],[E(8)+.2,"concrete"],
@@ -457,7 +455,7 @@ function renderAt(t){
   // world state
   LV.dryUp = ramp(t, K(13)-.1, K(13)+1.5);
   LV.dryDn = LV.dryUp*(1 - ramp(t, DAM_DONE, DAM_DONE + 1.4));
-  LV.resv = t < DAM_DONE - .3 ? -9 : lerp(-1.2, LIP - .7, ramp(t, DAM_DONE - .3, K(24)+1.0)) + 1.0*ramp(t, K(25)-.2, K(25)+1.0);
+  LV.resv = t < DAM_DONE - .3 ? -9 : lerp(-1.2, LIP - .8, ramp(t, DAM_DONE - .3, K(24)+1.0)) + 1.15*ramp(t, K(25)-.2, K(25)+1.0);
   const boomT = K(10)+.6, pu = t < boomT ? 0 : back(clamp((t-boomT)/.4));
   portals.forEach(p=>p.scale.setScalar(Math.max(.001, pu)));
   coffers[0].scale.y = Math.max(.001, back(clamp((t-K(12)-1.4)/.6)));
@@ -472,8 +470,6 @@ function renderAt(t){
     if(b.phase === 0){ h = Math.max(h, hot)*(1-cool); blue = Math.sin(Math.PI*cool)*.7; } else { blue = .5*clamp(1-Math.abs(t-b.tb-1.0)/.6); }
     b.m.material.emissive.setRGB(lerp(1,.15,blue/(h+blue+.001)), lerp(.25,.5,blue/(h+blue+.001)), lerp(.03,1,blue/(h+blue+.001)));
     b.m.material.emissiveIntensity = Math.max(h*.9, blue*.45); });
-  { let top = BANK; blocks.forEach(b=>{ if(b.m.visible || monoO > .5){ const u = clamp((t-b.tb)/.45); if(u > 0) top = Math.max(top, b.m.position.y + (LIFT-.05)*ease(u)); } }); if(monoO > .5) top = DAM_TOP;
-    banks2.forEach(m=>{ m.scale.y = Math.max(.001, top - BANK + .3); }); }
   mono.visible = monoO > 0; mono.material.opacity = monoO; mono.material.emissiveIntensity = .4 + .1*Math.sin(t*9);
   pipes.forEach(p=>{ const u = clamp((t-p.t0)/.35); p.m.visible = u > 0 && monoO < .98; p.m.scale.y = Math.max(.001, u); });
   const spillO = clamp((t-K(25)-.4)/.6); spill.material.opacity = spillO; spillTex.offset.y = -t*2.2; spill.visible = spillO > 0;
@@ -570,14 +566,14 @@ function renderAt(t){
     o += '<div style="position:absolute;left:50%;top:'+(P?5.5:2)+'%;transform:translateX(-50%) scale('+s.toFixed(3)+');font-family:Fredoka;font-weight:700;font-size:'+(P?1.3:1.05)+'em;white-space:nowrap;background:#1d1830;color:#fff;border:.11em solid #fff;border-radius:999px;padding:.12em .7em;box-shadow:.1em .1em 0 rgba(0,0,0,.35)">STEP '+stepN+' OF 5'+dots+'</div>'; }
   // step 1
   o += hud(t, K(9)+.2, E(9)+.2, "✗ CAN'T POUR INTO A RIVER", "bad", HT, 1.3);
-  PORTALS.forEach((z,k)=>{ o += popAt(t, boomT + k*.08, toScreen(-WALL+.5, 2.4, z), "BOOM!", "#ff8a3d", 1.8, .8, k?8:-8); });
-  if(t > K(11)-.1 && t < DAM_DONE){ const pts = []; const path = [[0,W0,-24],[-1.5,W0,-18],[-WALL+.2,BANK+.4,PORTALS[0]],[-WALL-1.6,BANK+.4,PORTALS[0]+4],[-WALL-1.6,BANK+.4,PORTALS[1]-4],[-WALL+.2,BANK+.4,PORTALS[1]],[-1.5,W0,PORTALS[1]+3],[0,W0,PORTALS[1]+8]];
+  PORTALS.forEach((z,k)=>{ o += popAt(t, boomT + k*.08, toScreen(PX[k]+.5, PY[k]+2.2, z), "BOOM!", "#ff8a3d", 1.8, .8, k?8:-8); });
+  if(t > K(11)-.1 && t < DAM_DONE){ const pts = []; const path = [[0,W0,PORTALS[0]-6],[-1.5,W0,PORTALS[0]-3],[PX[0]+1,PY[0]+.4,PORTALS[0]],[PX[0]-1.8,PY[0]+.4,PORTALS[0]+3],[PX[1]-1.8,PY[1]+.4,PORTALS[1]-3],[PX[1]+1,PY[1]+.4,PORTALS[1]],[-1.5,W0,PORTALS[1]+3],[0,W0,PORTALS[1]+7]];
     const prog = clamp((t-K(11)+.1)/1.4)*(path.length-1);
     for(let k=0;k<=prog*6;k++){ const f = k/6, i = Math.floor(f), u = f - i; const a = path[i], b = path[Math.min(i+1,path.length-1)]; pts.push(toScreen(lerp(a[0],b[0],u), lerp(a[1],b[1],u), lerp(a[2],b[2],u))); }
     const fade = 1 - clamp((t-K(13))/.6);
     if(fade > 0) o += '<div style="opacity:'+fade.toFixed(2)+'">'+svgLine(pts, {c:"#34d8ec", w:12, dash:(22*U)+" "+(14*U), off:(-t*90*U).toFixed(1)})+'</div>'; }
   o += hud(t, K(11)+.6, K(12)-.1, '✓ RIVER DIVERTED', "good", HT, 1.6);
-  if(t > K(10)+1.2 && t < K(12)) o += label(toScreen(-WALL-.2, 3.2, (PORTALS[0]+PORTALS[1])/2), "TUNNEL", "good", back(clamp((t-K(10)-1.2)/.3)), -3);
+  if(t > K(10)+1.2 && t < K(12)) o += label(toScreen(Math.min(...PX)-1.5, 3.4, (PORTALS[0]+PORTALS[1])/2), "TUNNEL", "good", back(clamp((t-K(10)-1.2)/.3)), -3);
   // step 2
   coffers.forEach((c,k)=>{ const ts = K(12)+1.5 + k*.8; if(t > ts && t < K(14)) o += label(toScreen(0, 1.8, c.position.z), "COFFERDAM", "good", back(clamp((t-ts)/.3)), k?3:-3); });
   o += sparkles(toScreen(0, BED, 0), clamp((t-K(13)-1.3)/1.0), 12, "#fff3a0", 14);
@@ -593,16 +589,16 @@ function renderAt(t){
   // step 4
   o += hud(t, K(17)+1.4, E(18)+.2, '✓ POURED IN BLOCKS', "good", HT, 1.5);
   if(t > K(19) && t < K(20)+.2){ o += hud(t, K(19), K(20)+.2, svgThermo("#ff4b3e")+' HEATING UP', "bad", HT, 1.6);
-    for(let k=0;k<6;k++){ const ph = (t*.9 + k/6)%1, p = toScreen(-5 + k*2, D0 + 5*LIFT + .3 + ph*2.5, DAM_UP + 3); const pts = []; for(let s2=0;s2<6;s2++) pts.push([p[0] + Math.sin(s2*1.4 + t*6 + k)*1.1, p[1] - s2*1.3]);
+    for(let k=0;k<6;k++){ const ph = (t*.9 + k/6)%1, p = toScreen(-5 + k*2, D0 + 3*LIFT + .3 + ph*2.0, DAM_UP + 3); const pts = []; for(let s2=0;s2<6;s2++) pts.push([p[0] + Math.sin(s2*1.4 + t*6 + k)*1.1, p[1] - s2*1.3]);
       o += '<div style="opacity:'+(Math.sin(ph*Math.PI)*.8*hot).toFixed(2)+'">'+svgLine(pts, {c:"#ffb36b", w:5, edge:"rgba(0,0,0,0)"})+'</div>'; } }
   if(monoO > 0 && t < K(23)+.3){ const p = toScreen(0, DAM_TOP + 1.4, DAM_UP); o += label(p, "IF POURED IN ONE PIECE…", "bad", back(clamp((t-K(20)-.2)/.3))*monoO, -2); }
   if(t > K(21) && t < K(23)+.2){ const yrs = Math.round(125*ease(clamp((t-K(21)-.3)/(E(21)-K(21)-.4)))); const s = back(clamp((t-K(21))/.3))*clamp((K(23)+.2-t)/.2);
     o += '<div style="position:absolute;left:50%;top:'+(P?HT:6)+'%;transform:translateX(-50%) scale('+s.toFixed(3)+') rotate(2deg);text-align:center"><div class="stamp" style="font-size:'+(P?2.1:1.7)+'em;background:#ff4b3e">⏱ '+yrs+' YEARS</div><div style="font-family:Caveat,cursive;font-size:'+(P?1.6:1.3)+'em;color:#1d1830;margin-top:.1em;white-space:nowrap;-webkit-text-stroke:.0em">just to cool down</div></div>'; }
   if(t > K(22)+.1 && monoO > 0){ const u = clamp((t-K(22)-.1)/.4); const pts = []; const N = 9; for(let k=0;k<=N*u;k++){ const y = DAM_TOP - .3 - k*(DAM_TOP-D0-2)/N; pts.push(toScreen(-.5 + (k%2 ? 1.3 : -1.1) + k*.15, y, DAM_UP + thick(y) + .05)); }
     o += '<div style="opacity:'+monoO.toFixed(2)+'">'+svgLine(pts, {c:"#1d1830", w:9, edge:"#fff3a0"})+'</div>'; }
-  o += popAt(t, K(22)+.15, toScreen(1.2, 7.5, 2), "CRACK!", "#ffd24a", 2.2, .9, -8);
+  o += popAt(t, K(22)+.15, toScreen(1.2, 2.6, 2), "CRACK!", "#ffd24a", 2.2, .9, -8);
   o += hud(t, K(23)+.3, E(23)+.2, '✓ COOLING PIPES', "good", HT, 1.6);
-  if(t > K(23)+.5 && t < K(23)+2.2){ for(let j=0;j<5;j++) o += sparkles(toScreen(-4 + j*2, D0 + j*LIFT + .75, DAM_UP + thick(D0 + j*LIFT) + .2), clamp((t-K(23)-.5-j*.12)/1.0), 5, "#bff6ff", 5); }
+  if(t > K(23)+.5 && t < K(23)+2.2){ for(let j=0;j<3;j++) o += sparkles(toScreen(-3 + j*3, D0 + j*LIFT + .75, DAM_UP + thick(D0 + j*LIFT) + .2), clamp((t-K(23)-.5-j*.12)/1.0), 5, "#bff6ff", 5); }
   // step 5
   o += rain(t, clamp((t-K(24)+.2)/.5)*clamp((K(26)+.6-t)/.6));
   o += hud(t, K(24)+.2, K(24)+1.2, '⚠ FLOOD SEASON', "bad", HT, 1.6);
