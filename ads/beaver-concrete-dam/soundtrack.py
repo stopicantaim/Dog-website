@@ -50,12 +50,12 @@ place(buzz(), K(9)+.2, .07)
 place(sweep(200, 600, .3, 'square')*.3, K(10)+.3, .08)                 # plunger
 place(impact(), BOOM, .5); place(noise_burst(.4, lo=1, decay=.15), BOOM, .35); place(impact(), BOOM+.08, .3)
 place(whoosh(1.2), K(11), .2); place(waves(2.5), K(11)+.2, .12); ding(K(11)+.6)
-for k in range(2): place(dun(50, .5), K(12)+.45 + k*.8, .35); place(splash(.5), K(12)+.45 + k*.8, .12)
+for k in range(2): place(dun(50, .5), K(12)+1.45 + k*.8, .35); place(splash(.5), K(12)+1.45 + k*.8, .12)
 place(sweep(500, 120, 1.4)*np.linspace(1,0,int(SR*1.4)), K(13), .08); shimmer(K(13)+1.3)
-for j in range(9): place(scrape(), K(14)+.5 + j*.45, .14, pan=.2)
+for j in range(9): place(scrape(), K(14)+1.3 + j*.45, .14, pan=.2)
 for d in (0, .45): place(bell(D('E7'), .5), K(16)+.3+d, .12); place(bonk(1400), K(16)+.3+d, .1)
 ding(K(15)+1.4)
-blocks = [K(17)+.1 + (E(18)-.5-K(17)-.1)*k/12 for k in range(13)]
+blocks = [K(17)+1.2 + (E(18)-.4-K(17)-1.2)*k/12 for k in range(13)]
 for tb in blocks: place(dun(62, .3), tb, .18)
 place(sizzle(E(20)-K(19)), K(19), .12)                               # heating up
 bars(K(20), K(22), 1, 'D#1')

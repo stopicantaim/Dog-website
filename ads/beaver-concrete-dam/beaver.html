@@ -56,26 +56,37 @@ function canvasTex(w, h, fn, rx=1, ry=1){ const c = document.createElement("canv
 
 // ── timeline: every beat hangs off a voiceover line, so re-timing to the real VO only means editing LINES ──
 const LINES = [
-  [0.0,1.6,"This beaver came home early…"],[1.9,3.9,"and found another beaver in his dam."],
-  [4.4,6.1,"Twelve years of chewing logs,"],[6.3,9.4,"and his wife leaves him for a guy with a bigger tail."],
-  [10.0,11.8,"So he walks out with one stick"],[11.9,13.0,"and makes a promise:"],[13.3,14.7,"never again with wood."],
-  [15.0,15.8,"This time…"],[16.2,17.0,"concrete."],
-  [17.7,20.8,"Step one: you can't pour concrete into a moving river."],[21.1,23.6,"So he blasts tunnels through the canyon walls"],[23.8,25.6,"and sends the whole river around."],
-  [26.2,29.0,"Step two: two temporary dams, called cofferdams,"],[29.2,30.9,"keep the work site bone dry."],
-  [31.5,33.9,"Step three: dig past the mud and gravel,"],[34.1,36.0,"all the way down to solid bedrock."],[36.3,38.8,"A dam is only as strong as what it stands on."],
-  [39.4,42.1,"Step four: the concrete goes in as giant blocks,"],[42.3,43.4,"never all at once."],
-  [43.9,46.0,"Concrete gets hot while it hardens."],[46.3,48.1,"Pour the Hoover Dam in one piece"],
-  [48.3,51.6,"and it would take about a hundred and twenty-five years to cool…"],[52.0,53.1,"and it would crack."],
-  [53.5,56.6,"So he runs cold water pipes through every single block."],
-  [57.2,58.6,"Step five: a spillway,"],[58.8,60.5,"so floodwater goes over the top"],[60.7,62.5,"instead of through his living room."],
-  [63.2,65.6,"Seven hundred feet of solid concrete."],
-  [66.3,67.4,"And the ex-wife?"],[67.8,69.9,"Still living in a pile of sticks."],
+  [0.0,1.78,"This beaver came home early…"],[2.28,4.54,"and found another beaver in his dam."],
+  [5.27,7.39,"Twelve years of chewing logs,"],[7.67,10.56,"and his wife leaves him for a guy with a bigger tail."],
+  [11.08,13.18,"So he walks out with one stick"],[13.52,14.5,"and makes a promise:"],[15.05,16.6,"never again with wood."],
+  [17.17,17.78,"This time…"],[18.19,18.79,"concrete."],
+  [19.5,23.47,"Step one: you can't pour concrete into a moving river."],[23.91,26.76,"So he blasts tunnels through the canyon walls"],[27.05,29.13,"and sends the whole river around."],
+  [29.74,33.93,"Step two: two temporary dams, called cofferdams,"],[34.31,36.23,"keep the work site bone dry."],
+  [36.86,39.89,"Step three: dig past the mud and gravel,"],[40.17,42.3,"all the way down to solid bedrock."],[42.84,45.65,"A dam is only as strong as what it stands on."],
+  [46.29,50.03,"Step four: the concrete goes in as giant blocks,"],[50.27,51.29,"never all at once."],
+  [51.62,53.84,"Concrete gets hot while it hardens."],[54.23,56.24,"Pour the Hoover Dam in one piece"],
+  [56.52,59.89,"and it would take about a hundred and twenty-five years to cool…"],[60.41,61.74,"and it would crack."],
+  [62.1,65.46,"So he runs cold water pipes through every single block."],
+  [66.19,68.22,"Step five: a spillway,"],[68.58,70.59,"so floodwater goes over the top"],[70.78,72.15,"instead of through his living room."],
+  [72.84,75.49,"Seven hundred feet of solid concrete."],
+  [76.07,76.87,"And the ex-wife?"],[77.35,79.35,"Still living in a pile of sticks."],
 ];
+// where Roger pauses inside a line, the captions follow the pauses (measured with silencedetect)
+const SPLIT = {
+  9:[[19.5,20.21,"Step one:"],[20.78,21.24,"you can't"],[21.39,23.47,"pour concrete into a moving river."]],
+  12:[[29.74,30.0,"Step"],[30.17,30.46,"two:"],[31.05,32.51,"two temporary dams,"],[32.69,32.95,"called"],[33.14,33.93,"cofferdams,"]],
+  14:[[36.86,37.61,"Step three:"],[38.09,39.89,"dig past the mud and gravel,"]],
+  17:[[46.29,47.08,"Step four:"],[47.58,48.96,"the concrete goes in"],[49.11,50.03,"as giant blocks,"]],
+  22:[[60.41,60.78,"and it"],[60.96,61.74,"would crack."]],
+  23:[[62.1,64.22,"So he runs cold water pipes"],[64.39,65.46,"through every single block."]],
+  24:[[66.19,67.0,"Step five:"],[67.46,68.22,"a spillway,"]],
+  29:[[77.35,78.28,"Still living in a"],[78.41,79.35,"pile of sticks."]],
+};
 const K = i => LINES[i][0], E = i => LINES[i][1];
 const TOTAL = E(LINES.length-1) + 1.6;
 const HOT = /^(beaver|dam\.|twelve|wife|tail\.|stick|wood\.|concrete\.|river\.|tunnels|around\.|cofferdams,|dry\.|mud|gravel,|bedrock\.|strong|blocks,|once\.|hot|hoover|years|crack\.|pipes|spillway,|floodwater|living|room\.|seven|hundred|feet|ex-wife\?|sticks\.)$/i;
-const WORDS = []; LINES.forEach(([a,b,txt],li)=>{ const ws = txt.split(" "); const tot = ws.reduce((s,w)=>s+w.length+3,0); let acc = a;
-  ws.forEach(w=>{ const d = (b-a)*(w.length+3)/tot; WORDS.push({t:acc, e:acc+d, w, li}); acc += d; }); });
+const WORDS = []; LINES.forEach((L0,li)=>{ (SPLIT[li] || [L0]).forEach(([a,b,txt])=>{ const ws = txt.split(" "); const tot = ws.reduce((s,w)=>s+w.length+3,0); let acc = a;
+  ws.forEach(w=>{ const d = (b-a)*(w.length+3)/tot; WORDS.push({t:acc, e:acc+d, w, li}); acc += d; }); }); });
 
 // ── world layout ──
 const WALL = 8, CHW = 3, BANK = .25, W0 = -.05, BED = -1, DAM_UP = -2, D0 = -3, LIFT = 1.5, NL = 10, NC = 8, DAM_TOP = D0 + NL*LIFT;
@@ -172,7 +183,7 @@ for(let j=0;j<NL;j++) for(const par of [0,1]) for(let i=0;i<NC;i++){ if((i+j)%2 
   const m = new T.Mesh(boxB(x1-x0-.06, LIFT-.05, d), new T.MeshStandardMaterial({map:concTex, roughness:.92, emissive:col("#ff5a1a"), emissiveIntensity:0}));
   m.position.set((x0+x1)/2, y0, DAM_UP + d/2); m.castShadow = m.receiveShadow = true; m.visible = false; scene.add(m); blocks.push({m, i, j}); }
 const blocksA = blocks.filter(b=>b.j<5), blocksB = blocks.filter(b=>b.j>=5);
-blocksA.forEach((b,k)=>{ b.tb = lerp(K(17)+.1, E(18)-.5, k/(blocksA.length-1)); b.phase = 0; });
+blocksA.forEach((b,k)=>{ b.tb = lerp(K(17)+1.2, E(18)-.4, k/(blocksA.length-1)); b.phase = 0; });
 blocksB.forEach((b,k)=>{ b.tb = lerp(K(23)+.5, E(23)-.6, k/(blocksB.length-1)); b.phase = 1; });
 const DAM_DONE = E(23);
 const pipes = []; for(let j=0;j<NL;j++){ const yc = D0 + j*LIFT + LIFT/2;
@@ -328,7 +339,7 @@ function place(P, x, y, z, face, sc){ P.root.position.set(x,y,z); P.root.scale.s
 
 // ── cameras ──
 const cams = {
-  open:[1.2,1.55,20.6, -3.0,.8,14.4], hero:[-3.0,1.05,18.2, -4.3,.8,15.0], rival:[-.5,1.0,18.6, -1.9,.75,14.6],
+  open:[.7,1.55,20.8, -3.5,.8,14.4], hero:[-3.0,1.05,18.2, -4.3,.8,15.0], rival:[-.5,1.0,18.6, -1.9,.75,14.6],
   walkoff:[-3.6,1.35,20.6, -5.4,.8,15.2], concrete:[-5.5,1.15,17.9, -6.2,1.0,15.2],
   over:[8.5,17.5,23, -3.2,0,-2.5], coffer:[6.2,10.5,15.5, 0,-.6,0], pit:[2.3,4.4,5.6, -1.0,-2.4,-2.2], pour:[4.0,6.5,17, 0,1.0,0], damWide:[3.0,8.5,44, 0,4.5,0],
   dam:[4.5,9,31, 0,4.8,0], damHot:[3.5,7.5,27, 0,4.6,0], spill:[3.9,14.2,7.8, 6.0,11.2,-.8],
@@ -398,9 +409,9 @@ function renderAt(t){
   LV.resv = t < DAM_DONE - .3 ? -9 : lerp(-1.2, LIP - .7, ramp(t, DAM_DONE - .3, K(24)+1.0)) + 1.0*ramp(t, K(25)-.2, K(25)+1.0);
   const boomT = K(10)+.6, pu = t < boomT ? 0 : back(clamp((t-boomT)/.4));
   portals.forEach(p=>p.scale.setScalar(Math.max(.001, pu)));
-  coffers[0].scale.y = Math.max(.001, back(clamp((t-K(12)-.4)/.6)));
-  coffers[1].scale.y = Math.max(.001, back(clamp((t-K(12)-1.2)/.6))*(1 - ramp(t, DAM_DONE, DAM_DONE+1.2)));
-  const mudU = ramp(t, K(14)+.5, K(14)+2.3), gravU = ramp(t, K(15)-.1, K(15)+1.6);
+  coffers[0].scale.y = Math.max(.001, back(clamp((t-K(12)-1.4)/.6)));
+  coffers[1].scale.y = Math.max(.001, back(clamp((t-K(12)-2.2)/.6))*(1 - ramp(t, DAM_DONE, DAM_DONE+1.2)));
+  const mudU = ramp(t, K(14)+1.3, K(14)+3.0), gravU = ramp(t, K(15)-.1, K(15)+1.6);
   mud.scale.y = Math.max(.001, 1-mudU); mud.visible = mudU < 1; gravel.scale.y = Math.max(.001, 1-gravU); gravel.visible = gravU < 1;
   const floorY = -1 - mudU - gravU;
   const hot = ramp(t, K(19), K(19)+.8), cool = ramp(t, K(23)+.5, K(23)+2.0);
@@ -446,7 +457,7 @@ function renderAt(t){
     hp = [-5.0, BANK, 2.0]; hf = 1; hs = 1.8; h.arm = t > K(13)+1.2 ? "up" : "point"; h.mouth = "smile";
   } else if(t < K(17)){                                            // step 3: dig to bedrock
     hp = [.6, floorY, -1.2]; hf = 1; h.arm = "dig"; h.item = "shovel"; h.brow = 1; h.mouth = "flat";
-    h.dig = (t > K(14)+.4 && t < K(15)+1.6) ? .5 + .5*Math.sin(t*14) : 0;
+    h.dig = (t > K(14)+1.2 && t < K(15)+1.6) ? .5 + .5*Math.sin(t*14) : 0;
     if(t > K(16)) { h.mouth = "smile"; h.brow = 0; }
   } else if(t < K(24)){                                            // step 4: blocks, heat, pipes
     hp = [5.0, BANK, 7.0]; hf = -1; hs = 1.6; h.arm = "point"; h.mouth = "smile";
@@ -515,7 +526,7 @@ function renderAt(t){
   o += hud(t, K(11)+.6, K(12)-.1, '✓ RIVER DIVERTED', "good", HT, 1.6);
   if(t > K(10)+1.2 && t < K(12)) o += label(toScreen(-WALL-.2, 3.2, (PORTALS[0]+PORTALS[1])/2), "TUNNEL", "good", back(clamp((t-K(10)-1.2)/.3)), -3);
   // step 2
-  coffers.forEach((c,k)=>{ const ts = K(12)+.5 + k*.8; if(t > ts && t < K(14)) o += label(toScreen(0, 1.8, c.position.z), "COFFERDAM", "good", back(clamp((t-ts)/.3)), k?3:-3); });
+  coffers.forEach((c,k)=>{ const ts = K(12)+1.5 + k*.8; if(t > ts && t < K(14)) o += label(toScreen(0, 1.8, c.position.z), "COFFERDAM", "good", back(clamp((t-ts)/.3)), k?3:-3); });
   o += sparkles(toScreen(0, BED, 0), clamp((t-K(13)-1.3)/1.0), 12, "#fff3a0", 14);
   o += hud(t, K(13)+.9, K(14)-.1, '✓ BONE DRY', "good", HT, 1.7);
   // step 3
@@ -523,11 +534,11 @@ function renderAt(t){
     const L1 = toScreen(-CHW+.05, -1.5, -3), L2 = toScreen(-CHW+.05, -2.5, -3), L3 = toScreen(-CHW+.05, -4.0, -3);
     o += label(L1, (mudU >= 1 ? "✗ " : "")+"MUD", "bad", s, -3); o += label(L2, (gravU >= 1 ? "✗ " : "")+"GRAVEL", "bad", s*clamp((t-K(14)-1.0)/.3), 2);
     if(t > K(15)+1.3) o += label(L3, "✓ BEDROCK", "good", back(clamp((t-K(15)-1.3)/.3)), -2); }
-  if(t > K(14)+.5 && t < K(15)+1.6){ for(let k=0;k<5;k++){ const ph = ((t*2.2) + k*.2)%1; const p = pupPt(hero,.55,.1); o += marker([p[0] + ph*8*(k%2?1:-.4), p[1] - Math.sin(ph*Math.PI)*6], '<div style="width:.5em;height:.4em;border-radius:40%;background:'+(t < K(15) ? '#5b4130' : '#a7977d')+';border:.06em solid #1d1830"></div>', 1, 'opacity:'+(1-ph).toFixed(2)); } }
+  if(t > K(14)+1.3 && t < K(15)+1.6){ for(let k=0;k<5;k++){ const ph = ((t*2.2) + k*.2)%1; const p = pupPt(hero,.55,.1); o += marker([p[0] + ph*8*(k%2?1:-.4), p[1] - Math.sin(ph*Math.PI)*6], '<div style="width:.5em;height:.4em;border-radius:40%;background:'+(t < K(15) ? '#5b4130' : '#a7977d')+';border:.06em solid #1d1830"></div>', 1, 'opacity:'+(1-ph).toFixed(2)); } }
   [0,.45].forEach((d,k)=>{ o += popAt(t, K(16)+.3+d, pupPt(hero,.6,.3), "TINK!", "#fff", 1.3, .4, k?8:-8); });
   o += hud(t, K(15)+1.4, E(16)+.3, '✓ SOLID ROCK', "good", HT, 1.7);
   // step 4
-  o += hud(t, K(17)+.6, E(18)+.2, '✓ POURED IN BLOCKS', "good", HT, 1.5);
+  o += hud(t, K(17)+1.4, E(18)+.2, '✓ POURED IN BLOCKS', "good", HT, 1.5);
   if(t > K(19) && t < K(20)+.2){ o += hud(t, K(19), K(20)+.2, svgThermo("#ff4b3e")+' HEATING UP', "bad", HT, 1.6);
     for(let k=0;k<6;k++){ const ph = (t*.9 + k/6)%1, p = toScreen(-5 + k*2, D0 + 5*LIFT + .3 + ph*2.5, DAM_UP + 3); const pts = []; for(let s2=0;s2<6;s2++) pts.push([p[0] + Math.sin(s2*1.4 + t*6 + k)*1.1, p[1] - s2*1.3]);
       o += '<div style="opacity:'+(Math.sin(ph*Math.PI)*.8*hot).toFixed(2)+'">'+svgLine(pts, {c:"#ffb36b", w:5, edge:"rgba(0,0,0,0)"})+'</div>'; } }
@@ -541,8 +552,8 @@ function renderAt(t){
   if(t > K(23)+.5 && t < K(23)+2.2){ for(let j=0;j<5;j++) o += sparkles(toScreen(-4 + j*2, D0 + j*LIFT + .75, DAM_UP + thick(D0 + j*LIFT) + .2), clamp((t-K(23)-.5-j*.12)/1.0), 5, "#bff6ff", 5); }
   // step 5
   o += rain(t, clamp((t-K(24)+.2)/.5)*clamp((K(26)+.6-t)/.6));
-  o += hud(t, K(24)+.2, K(25)+.3, '⚠ FLOOD SEASON', "bad", HT, 1.6);
-  o += hud(t, K(25)+.5, K(26)-.1, '✓ SPILLWAY', "good", HT, 1.8);
+  o += hud(t, K(24)+.2, K(24)+1.2, '⚠ FLOOD SEASON', "bad", HT, 1.6);
+  o += hud(t, K(24)+1.3, K(26)-.1, '✓ SPILLWAY', "good", HT, 1.8);
   if(t > K(25)+.6 && t < K(27)){ o += marker(toScreen((SPX0+SPX1)/2, LIP + 1.6, DAM_UP), pop('↓ ↓ ↓', '#34d8ec', 1.2), 1, ''); }
   o += hud(t, K(26)-.1, E(26)+.4, '✓ LIVING ROOM: DRY', "good", HT, 1.5);
   // the reveal

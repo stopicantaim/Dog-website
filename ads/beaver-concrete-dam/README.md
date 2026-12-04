@@ -7,4 +7,4 @@ A paper beaver gets dumped for a guy with a bigger tail, walks out with one stic
 - `render.js`: frame renderer.
 - `preview-no-voice.mp4`: preview with estimated timing and no voiceover.
 
-**Status:** waiting on the ElevenLabs Roger voiceover. Then re-time `LINES` to it, render 1080×1920 and 1080×1080, and mix at −18 LUFS.
+**Status:** timed to the Roger voiceover (`voiceover.mp3`, 79.6 s; video 81 s). Final 1080×1920 and 1080×1080 renders in progress.
