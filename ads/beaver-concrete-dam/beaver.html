@@ -109,9 +109,8 @@ const wallM = new T.MeshStandardMaterial({map:strata, roughness:1, side:T.Double
 const wallTopM = M("#6aa04a", 1);
 // open valley: rolling grassy hills rise from both banks; two hill shoulders hold the ends of the dam
 const hillH = (d, z, s) => { const n = 1.4*Math.sin(z*.09 + d*.15 + s) + .9*Math.sin(z*.23 - d*.31 + 2*s) + .5*Math.sin(z*.6 + d*.7);
-  let h = BANK + (11 + n)*(1 - Math.exp(-Math.max(0,d)/7)) + .08*Math.max(0,d - 12);
-  const sh = Math.exp(-Math.pow((z - .7)/5.5, 2)), up = clamp(d/1.0);
-  return lerp(h, Math.max(h, (BANK + 13.2)*up + BANK*(1-up)), sh); };
+  let h = BANK + .15*n*clamp(d/4) + (8 + n)*(1 - Math.exp(-Math.max(0,d-62)/22)) + .04*Math.max(0,d - 90);
+  return h; };
 const hillTex = canvasTex(256, 256, (g,w,h)=>{ g.fillStyle = "#79b24d"; g.fillRect(0,0,w,h);
   for(let i=0;i<70;i++){ const x = rnd()*w, y = rnd()*h, r = 10 + rnd()*40; const gr = g.createRadialGradient(x,y,0,x,y,r); const c = rnd()<.5 ? "95,150,60" : "140,190,90";
     gr.addColorStop(0,"rgba("+c+",.6)"); gr.addColorStop(1,"rgba("+c+",0)"); g.fillStyle = gr; g.fillRect(x-r,y-r,2*r,2*r); }
@@ -119,7 +118,7 @@ const hillTex = canvasTex(256, 256, (g,w,h)=>{ g.fillStyle = "#79b24d"; g.fillRe
   for(let i=0;i<40;i++){ g.fillStyle = ["#fff6c8","#ffd2e8","#ffffff"][i%3]; g.beginPath(); g.arc(rnd()*w, rnd()*h, 1.4, 0, 7); g.fill(); } }, 1, 1);
 const hillM = new T.MeshStandardMaterial({map:hillTex, roughness:1, side:T.DoubleSide});
 for(const s of [-1,1]){
-  const Z0 = -150, Z1 = 70, NZ = 200, ND = 60, DMAX = 90;
+  const Z0 = -160, Z1 = 80, NZ = 200, ND = 70, DMAX = 170;
   const pos = [], uv = [], idx = [];
   for(let iz=0; iz<=NZ; iz++){ const z = Z0 + (Z1-Z0)*iz/NZ;
     for(let id=0; id<=ND; id++){ const d = DMAX*Math.pow(id/ND, 1.6); const x = s*(WALL + d);
@@ -141,6 +140,7 @@ for(const s of [-1,1]) for(let z=-106; z<66; z+=5){ if(rnd() < .4 && !(s < 0 && 
   const m4 = new T.Matrix4(), q = new T.Quaternion(), sc = new T.Vector3(), p = new T.Vector3(); let n = 0;
   while(n < N){ const s = rnd() < .5 ? -1 : 1, z = -140 + rnd()*205, x = s*(WALL + 2.5 + Math.pow(rnd(),1.2)*55), k = .7 + rnd()*.9;
     if(Math.abs(z - .7) < 7 && Math.abs(x) < WALL + 9) continue;
+    if(Math.abs(x) < WALL + 10 && z > 6 && z < 26 && x < 0) continue;            // keep the meadow behind the lodge open
     p.set(x, groundY(x, z) - .2, z); q.setFromAxisAngle(new T.Vector3(0,1,0), rnd()*6); sc.set(k, k*(.9+rnd()*.5), k); m4.compose(p, q, sc);
     trunks.setMatrixAt(n, m4); cones.forEach(c=>c.setMatrixAt(n, m4)); n++; }
   [trunks, ...cones].forEach(m=>{ m.castShadow = true; m.receiveShadow = true; scene.add(m); });
@@ -235,6 +235,13 @@ const pipes = []; for(let j=0;j<NL;j++){ const yc = D0 + j*LIFT + LIFT/2;
   p.rotation.z = Math.PI/2; p.position.set(0, yc, DAM_UP + thick(yc) + .06); p.visible = false; scene.add(p);
   const lastT = Math.max(...blocks.filter(b=>b.j===j).map(b=>b.tb));
   pipes.push({m:p, t0: j < 5 ? K(23)+.2 + j*.14 : lastT + .45}); }
+// grassy embankments at both ends of the dam: they rise with it, so the valley is open until the dam goes up
+const banks2 = [-1,1].map(sd=>{ const g = new T.PlaneGeometry(26, 16, 52, 32); g.rotateX(-Math.PI/2); const P = g.attributes.position;
+  for(let i=0;i<P.count;i++){ const lx = P.getX(i) + 13, z = P.getZ(i) + .7; const d = lx/26;                       // d: 0 at the dam end → 1 out in the meadow
+    const along = Math.pow(1 - d, 1.7), zf = Math.pow(Math.cos(clamp(Math.abs(z - .7)/8)*Math.PI/2), .7)*clamp(1 - Math.max(0, Math.abs(z-.7) - 4)/4 + .0);
+    P.setY(i, along*zf); P.setX(i, sd*(WALL - .3 + lx)); P.setZ(i, z); }
+  g.computeVertexNormals(); if(sd < 0){ const nn = g.attributes.normal; for(let i=0;i<nn.count;i++) if(nn.getY(i) < 0) nn.setXYZ(i, -nn.getX(i), -nn.getY(i), -nn.getZ(i)); }
+  const m = new T.Mesh(g, hillM); m.position.y = BANK - .05; m.scale.y = .001; m.castShadow = m.receiveShadow = true; scene.add(m); return m; });
 // "pour it in one piece": a single red-hot monolith that cracks
 const mono = (()=>{ const s = new T.Shape(); s.moveTo(DAM_UP, D0); s.lineTo(DAM_UP + thick(D0), D0); s.lineTo(DAM_UP + thick(DAM_TOP), DAM_TOP); s.lineTo(DAM_UP, DAM_TOP); s.closePath();
   const g = new T.ExtrudeGeometry(s, {depth:WALL*2 + 1.2, bevelEnabled:false}); g.rotateY(-Math.PI/2); g.translate(WALL + .6, 0, 0);
@@ -465,6 +472,8 @@ function renderAt(t){
     if(b.phase === 0){ h = Math.max(h, hot)*(1-cool); blue = Math.sin(Math.PI*cool)*.7; } else { blue = .5*clamp(1-Math.abs(t-b.tb-1.0)/.6); }
     b.m.material.emissive.setRGB(lerp(1,.15,blue/(h+blue+.001)), lerp(.25,.5,blue/(h+blue+.001)), lerp(.03,1,blue/(h+blue+.001)));
     b.m.material.emissiveIntensity = Math.max(h*.9, blue*.45); });
+  { let top = BANK; blocks.forEach(b=>{ if(b.m.visible || monoO > .5){ const u = clamp((t-b.tb)/.45); if(u > 0) top = Math.max(top, b.m.position.y + (LIFT-.05)*ease(u)); } }); if(monoO > .5) top = DAM_TOP;
+    banks2.forEach(m=>{ m.scale.y = Math.max(.001, top - BANK + .3); }); }
   mono.visible = monoO > 0; mono.material.opacity = monoO; mono.material.emissiveIntensity = .4 + .1*Math.sin(t*9);
   pipes.forEach(p=>{ const u = clamp((t-p.t0)/.35); p.m.visible = u > 0 && monoO < .98; p.m.scale.y = Math.max(.001, u); });
   const spillO = clamp((t-K(25)-.4)/.6); spill.material.opacity = spillO; spillTex.offset.y = -t*2.2; spill.visible = spillO > 0;
