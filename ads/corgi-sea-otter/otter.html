@@ -139,7 +139,7 @@ function leg(px,py,ang,len,wid,c,pawc,web){
     g.save(); g.clip(f); g.strokeStyle = "rgba(255,255,255,.25)"; g.lineWidth = .006; for(let k=0;k<4;k++){ g.beginPath(); g.moveTo(0,-len+.03); g.lineTo(.02+k*.04*web,-len-.05*web+k*.012); g.stroke(); } g.restore(); }
   else base(ell(.018,-len+.025,wid*.8,.03), pawc);
   g.restore(); }
-const D = {webs:0, fur:0, otter:0, back:0, kelp:0, rock:0, crack:0, cold:0, sleep:0, walk:0, walkAmt:0, blink:0, chew:0, smash:0, wet:0};
+const D = {turn:0, clam:0, webs:0, fur:0, otter:0, back:0, kelp:0, rock:0, crack:0, cold:0, sleep:0, walk:0, walkAmt:0, blink:0, chew:0, smash:0, wet:0};
 function drawDog(){
   const o = D.otter, c = D.fur, fl = D.back;
   g.setTransform(1,0,0,1,0,0); g.globalCompositeOperation = "source-over"; g.globalAlpha = 1; g.clearRect(0,0,CW,CH);
@@ -148,7 +148,8 @@ function drawDog(){
   const sw = Math.sin(D.walk)*.5*D.walkAmt;
   // body, legs and tail: flipped upside down (about y = .33) when it floats on its back
   g.save(); if(fl>0){ g.translate(0,.33); g.scale(1, 1-2*fl); g.translate(0,-.33); }
-  leg(.17,.3, -sw, .2,.075, legC, "#efe6d6", 0);
+  const ARMS = fl >= .5;
+  if(!ARMS) leg(.17,.3, -sw, .2,.075, legC, "#efe6d6", 0);
   leg(-.36,.3, sw*.8, .2,.085, legC, "#efe6d6", D.webs);
   const tail = mp(TAIL_CG, TAIL_OT, o); fluff(tail, coat, c); base(tail, coat);
   const body = mp(BODY_CG, BODY_OT, o); fluff(body, coat, c); base(body, coat);
@@ -159,20 +160,11 @@ function drawDog(){
   if(D.kelp>0){ g.save(); g.globalAlpha = clamp(D.kelp*1.4); [[-.25,.6],[.08,.55]].forEach(([x,rot],k)=>{ const s = D.kelp; const p = new Path2D(); const h = .5*s;
       p.moveTo(x-.05,.33-h); for(let j=0;j<=6;j++) p.lineTo(x-.05 + .025*Math.sin(j*1.6+k), .33-h + j*h*2/6); p.lineTo(x+.06,.33+h); for(let j=6;j>=0;j--) p.lineTo(x+.06 + .025*Math.sin(j*1.6+k+1), .33-h + j*h*2/6); p.closePath();
       g.save(); g.translate(x,.33); g.rotate(rot*(k?-1:1)); g.translate(-x,-.33); base(p, "#4f8a2a"); g.restore(); }); g.restore(); }
-  leg(.25,.3, sw + (fl>0 ? .4*Math.sin(D.smash*Math.PI) - .3 : 0), .2,.072, legC, "#f8f4ec", 0);
+  if(!ARMS) leg(.25,.3, sw, .2,.072, legC, "#f8f4ec", 0);
   leg(-.3,.3, -sw*.8, .2,.09, legC, "#f8f4ec", D.webs);
   g.restore();
-  // clam and rock on its chest (when floating on its back)
-  if(D.rock>0 || D.crack>0){ const cy = .57, cx = .05;
-    g.save(); g.translate(cx,cy); g.scale(1.6,1.6); g.translate(-cx,-cy); g.globalAlpha = clamp(Math.max(D.rock, D.crack)*2);
-    const shellC = "#e9d8c0", op = D.crack*.6;
-    g.save(); g.translate(cx,cy); base(ell(0,0,.085,.05), shellC); g.save(); g.rotate(op); g.translate(0,.012); base(ell(0,.0,.085,.045), mix("#d9c2a2","#cfb48e",.5)); g.restore();
-    g.strokeStyle = "rgba(120,90,60,.5)"; g.lineWidth = .005; for(let k=-2;k<=2;k++){ g.beginPath(); g.moveTo(k*.028,-.04); g.lineTo(k*.02,.03); g.stroke(); }
-    if(D.crack>0){ g.fillStyle = "#ffb3a8"; g.fill(ell(0,.03,.05*D.crack,.02*D.crack)); }
-    g.restore();
-    if(D.rock>0){ const rx = .22, ry = .72 + .12*Math.sin(D.smash*Math.PI); base(ell(rx - .1*Math.sin(D.smash*Math.PI), ry, .07, .055, .4), "#8a8d93"); g.fillStyle = "rgba(255,255,255,.25)"; g.fill(ell(rx - .1*Math.sin(D.smash*Math.PI) - .02, ry + .02, .025, .012, .4)); }
-    g.restore(); }
-  // head
+  // head (turns round to look at the clam on its chest while it eats)
+  g.save(); if(D.turn>0){ g.translate(.45, .04*D.turn); g.scale(1-2*D.turn, 1); g.translate(-.45, 0); }
   const head = mp(HEAD_CG, HEAD_OT, o), muz = mp(MUZ_CG, MUZ_OT, o);
   // ears: big upright corgi ears shrink to tiny round otter ears
   const earLen = lerp(.17,.035,o), earC = coat;
@@ -191,6 +183,22 @@ function drawDog(){
   else { layer(null, ell(ex,ey,er,er), "#1a1210", .2); g.fillStyle = mix("#6a3e1c","#2a1d18",o); g.fill(ell(ex+.008,ey+.002,er*.62,er*.62));
     g.fillStyle = "#0d0909"; g.fill(ell(ex+.011,ey+.002,er*.36,er*.36)); g.fillStyle = "#fff"; g.fill(ell(ex+er*.38,ey+er*.4,er*.28,er*.28)); g.fill(ell(ex-er*.2,ey-er*.35,er*.12,er*.12)); }
   layer(head, ell(.44,.58,.035,.02), "rgba(255,150,170,.35)", 0);
+  g.restore();
+  // on its back: a clam on its chest, a rock held in both front paws
+  if(ARMS){
+    const showClam = clamp(Math.max(D.rock, D.crack, D.clam)*2), cx = .0, cy = .54;
+    if(showClam>0){ g.save(); g.globalAlpha = showClam; g.translate(cx,cy); g.scale(1.5,1.5); const op = D.crack*.6;
+      base(ell(0,0,.085,.05), "#e9d8c0"); g.save(); g.rotate(op); g.translate(0,.012); base(ell(0,0,.085,.045), "#d4bb97"); g.restore();
+      g.strokeStyle = "rgba(120,90,60,.5)"; g.lineWidth = .005; for(let k=-2;k<=2;k++){ g.beginPath(); g.moveTo(k*.028,-.04); g.lineTo(k*.02,.03); g.stroke(); }
+      if(D.crack>0){ g.fillStyle = "#ffb3a8"; g.fill(ell(0,.03,.05*D.crack,.02*D.crack)); }
+      g.restore(); }
+    const hx = .02, hy = D.rock>0 ? .76 - .13*D.smash : .6;          // hands: up holding the rock, down onto the clam on each smash
+    if(D.rock>0){ g.save(); g.globalAlpha = clamp(D.rock*2); base(ell(hx, hy+.01, .11, .085, .2), "#8a8d93"); g.fillStyle = "rgba(255,255,255,.28)"; g.fill(ell(hx-.035, hy+.045, .04, .018, .2)); g.fillStyle = "rgba(0,0,0,.12)"; g.fill(ell(hx+.03, hy-.03, .05, .02, .2)); g.restore(); }
+    [[.25,.43,.105],[.15,.43,.105]].forEach(([sx,sy,ox],k)=>{ const px = hx + (k ? -ox : ox)*(D.rock>0 ? 1 : .6), py = hy - .005;
+      const dx = px - sx, dy = py - sy, L = Math.hypot(dx,dy), nx = -dy/L, ny = dx/L, w = .036;
+      const arm = new Path2D(); arm.moveTo(sx+nx*w, sy+ny*w); arm.lineTo(px+nx*w*.8, py+ny*w*.8); arm.lineTo(px-nx*w*.8, py-ny*w*.8); arm.lineTo(sx-nx*w, sy-ny*w); arm.closePath();
+      base(arm, legC); base(ell(px, py, .038, .032), mix("#f8f4ec", coatD, o)); });
+  }
   // wet: little drips; cold: blue tint
   if(D.wet>0){ g.save(); g.globalAlpha = D.wet; g.fillStyle = "#bfeaff"; [[.36,.5],[.55,.47],[.0,.22],[-.3,.24]].forEach(([x,y],k)=>{ g.fill(ell(x,y - ((D.walk*.02 + k*.3)%1)*.05,.012,.018)); }); g.restore(); }
   if(D.cold>0){ g.save(); g.globalCompositeOperation = "source-atop"; g.globalAlpha = D.cold*.35; g.fillStyle = "#5ab0ff"; g.fillRect(-2,-1,4,4); g.restore(); }
@@ -380,7 +388,7 @@ function renderAt(tn){
   Object.assign(D, {webs:ramp(t,6.1,7.1), fur:ramp(t,13.3,15.0), otter:ramp(t,33.6,35.0), cold:clamp((t-10.4)/.4)*clamp((14.2-t)/.9),
     back:0, kelp:0, rock:0, crack:0, sleep:0, smash:0, chew:0, walkAmt:0, walk:t*10, wet:clamp((t-1.6)/.3)*clamp((6.0-t)/1.0)});
   D.blink = ((t*1000|0)%3700 < 120) ? 1 : 0;
-  if(!SHORT){ D.back = ramp(t,18.3,19.1); D.rock = clamp((t-21.4)/.3); D.crack = ramp(t,23.45,23.75); D.chew = t>23.8 && t<25.3 ? Math.abs(Math.sin(t*12)) : 0;
+  if(!SHORT){ D.back = ramp(t,18.3,19.1); D.turn = ramp(t,18.9,19.4)*(1-ramp(t,25.6,26.1)); D.clam = clamp((t-19.0)/.3)*(1-clamp((t-25.7)/.3)); D.rock = clamp((t-21.4)/.3)*(1-clamp((t-25.6)/.3)); D.crack = ramp(t,23.45,23.75)*(1-clamp((t-25.7)/.3)); D.chew = t>23.8 && t<25.3 ? Math.abs(Math.sin(t*12)) : 0;
     if(t>22.2 && t<23.6){ const s = ((t-22.2)/.45)%1; D.smash = Math.sin(s*Math.PI); }
     D.sleep = t>26.3 && t<31.7 ? 1 : 0; D.kelp = back(clamp((t-30.1)/.9)); if(D.kelp<0) D.kelp = 0; }
   else D.back = ramp(t,33.55,34.3);
