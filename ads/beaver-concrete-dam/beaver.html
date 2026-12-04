@@ -40,7 +40,7 @@ renderer.shadowMap.enabled = true; renderer.shadowMap.type = T.PCFSoftShadowMap;
 stage.insertBefore(renderer.domElement, ov);
 const scene = new T.Scene();
 const camera = new T.PerspectiveCamera(40, W/H, .05, 500);
-scene.add(new T.HemisphereLight(0xfff3e0, 0x9a6a48, .7));
+scene.add(new T.HemisphereLight(0xf2f7ff, 0x5f8a45, .72));
 const sun = new T.DirectionalLight(0xfff0d6, 1.0); sun.castShadow = true;
 sun.shadow.mapSize.set(2048,2048); Object.assign(sun.shadow.camera,{left:-16,right:16,top:16,bottom:-16,far:90}); sun.shadow.radius = 3; sun.shadow.bias = -.0008;
 scene.add(sun); scene.add(sun.target);
@@ -94,19 +94,63 @@ const thick = y => lerp(5.4, 1.9, clamp((y-D0)/(DAM_TOP-D0)));
 const LODGE = new T.Vector3(-1.9, -.35, 13);
 
 // sky + haze
-{ const tx = canvasTex(4, 256, (g)=>{ const gr = g.createLinearGradient(0,0,0,256); gr.addColorStop(0,"#4f95dc"); gr.addColorStop(.5,"#9cc8ee"); gr.addColorStop(.78,"#f6dcb6"); gr.addColorStop(1,"#ffe9c8"); g.fillStyle = gr; g.fillRect(0,0,4,256); });
+{ const tx = canvasTex(4, 256, (g)=>{ const gr = g.createLinearGradient(0,0,0,256); gr.addColorStop(0,"#3f8ee0"); gr.addColorStop(.5,"#8cc4f0"); gr.addColorStop(.8,"#d6ecf6"); gr.addColorStop(1,"#eef7f6"); g.fillStyle = gr; g.fillRect(0,0,4,256); });
   scene.add(new T.Mesh(new T.SphereGeometry(300,32,16), new T.MeshBasicMaterial({map:tx, side:T.BackSide, fog:false}))); }
-scene.fog = new T.Fog(col("#f0d6b4"), 60, 210);
+scene.fog = new T.Fog(col("#d4e8ee"), 55, 230);
 
 // canyon walls: stacked sandstone slabs with strata
-const strata = canvasTex(64, 512, (g,w,h)=>{ const pal = ["#c8663a","#d9824a","#b5532e","#e39a5c","#c26f45","#a9482a","#deaa74","#cf7a48"]; let y = 0, k = 0;
-  while(y < h){ const bh = 8 + rnd()*34; g.fillStyle = pal[(k++*3 + (rnd()*3|0))%pal.length]; g.fillRect(0,y,w,bh+1); y += bh; }
-  for(let i=0;i<900;i++){ g.fillStyle = "rgba(60,20,10,"+(rnd()*.15)+")"; g.fillRect(rnd()*w, rnd()*h, 1+rnd()*2, 1); } }, 1, 1);
-const wallM = new T.MeshStandardMaterial({map:strata, roughness:1});
-const wallTopM = M("#d89a62", 1);
-for(const s of [-1,1]){ for(let z=-110; z<66; z+=5){ const w = 5 + rnd()*4, h = 19 + rnd()*7 + (z < -60 ? 4 : 0);
-  const m = mk(new T.BoxGeometry(w, h, 5.3), [wallM, wallM, wallTopM, wallM, wallM, wallM], s*(WALL + w/2), -6 + h/2, z + 2.5); m.castShadow = false;
-  if(rnd() < .55 && !(s < 0 && z > 6)){ const r = mk(new T.DodecahedronGeometry(.4 + rnd()*.6, 0), M("#b8693c", 1), s*(WALL - .2 - rnd()*.5), BANK + .2, z + rnd()*5); r.rotation.set(rnd()*3, rnd()*3, 0); } } }
+const strata = canvasTex(256, 512, (g,w,h)=>{ const pal = ["#8d939b","#7f868f","#9aa1a8","#868c94","#a3a8ad"]; let y = 0, k = 0;
+  while(y < h){ const bh = 20 + rnd()*60; g.fillStyle = pal[(k++*2 + (rnd()*2|0))%pal.length]; g.fillRect(0,y,w,bh+1); y += bh; }
+  for(let i=0;i<2500;i++){ g.fillStyle = "rgba("+(rnd()<.5?"40,44,52":"220,224,228")+","+(rnd()*.18)+")"; g.fillRect(rnd()*w, rnd()*h, 1+rnd()*3, 1+rnd()*3); }
+  g.strokeStyle = "rgba(45,48,56,.45)"; g.lineWidth = 1.5; for(let i=0;i<40;i++){ let x = rnd()*w, y = rnd()*h; g.beginPath(); g.moveTo(x,y); for(let k=0;k<6;k++){ x += (rnd()-.5)*14; y += 10 + rnd()*12; g.lineTo(x,y); } g.stroke(); }
+  for(let i=0;i<70;i++){ const x = rnd()*w, y = rnd()*h, r = 6 + rnd()*22; const gr = g.createRadialGradient(x,y,0,x,y,r); gr.addColorStop(0,"rgba(96,140,60,.75)"); gr.addColorStop(1,"rgba(96,140,60,0)"); g.fillStyle = gr; g.fillRect(x-r,y-r,2*r,2*r); }
+  g.fillStyle = "#5f9a3e"; for(let x=0;x<w;x+=2){ g.fillRect(x, 0, 2, 4 + rnd()*10); } }, 1, 1);
+const wallM = new T.MeshStandardMaterial({map:strata, roughness:1, side:T.DoubleSide});
+const wallTopM = M("#6aa04a", 1);
+// open valley: rolling grassy hills rise from both banks; two hill shoulders hold the ends of the dam
+const hillH = (d, z, s) => { const n = 1.4*Math.sin(z*.09 + d*.15 + s) + .9*Math.sin(z*.23 - d*.31 + 2*s) + .5*Math.sin(z*.6 + d*.7);
+  let h = BANK + (11 + n)*(1 - Math.exp(-Math.max(0,d)/7)) + .08*Math.max(0,d - 12);
+  const sh = Math.exp(-Math.pow((z - .7)/5.5, 2)), up = clamp(d/1.0);
+  return lerp(h, Math.max(h, (BANK + 13.2)*up + BANK*(1-up)), sh); };
+const hillTex = canvasTex(256, 256, (g,w,h)=>{ g.fillStyle = "#79b24d"; g.fillRect(0,0,w,h);
+  for(let i=0;i<70;i++){ const x = rnd()*w, y = rnd()*h, r = 10 + rnd()*40; const gr = g.createRadialGradient(x,y,0,x,y,r); const c = rnd()<.5 ? "95,150,60" : "140,190,90";
+    gr.addColorStop(0,"rgba("+c+",.6)"); gr.addColorStop(1,"rgba("+c+",0)"); g.fillStyle = gr; g.fillRect(x-r,y-r,2*r,2*r); }
+  for(let i=0;i<3000;i++){ g.fillStyle = rnd()<.5 ? "rgba(60,110,40,.35)" : "rgba(170,210,120,.3)"; g.fillRect(rnd()*w, rnd()*h, 1, 2 + rnd()*3); }
+  for(let i=0;i<40;i++){ g.fillStyle = ["#fff6c8","#ffd2e8","#ffffff"][i%3]; g.beginPath(); g.arc(rnd()*w, rnd()*h, 1.4, 0, 7); g.fill(); } }, 1, 1);
+const hillM = new T.MeshStandardMaterial({map:hillTex, roughness:1, side:T.DoubleSide});
+for(const s of [-1,1]){
+  const Z0 = -150, Z1 = 70, NZ = 200, ND = 60, DMAX = 90;
+  const pos = [], uv = [], idx = [];
+  for(let iz=0; iz<=NZ; iz++){ const z = Z0 + (Z1-Z0)*iz/NZ;
+    for(let id=0; id<=ND; id++){ const d = DMAX*Math.pow(id/ND, 1.6); const x = s*(WALL + d);
+      pos.push(x, hillH(d, z, s > 0 ? 1.7 : 0), z); uv.push(x/7, z/7); } }
+  for(let iz=0; iz<NZ; iz++) for(let id=0; id<ND; id++){ const a = iz*(ND+1)+id, b = a + ND + 1; idx.push(a, b, a+1, b, b+1, a+1); }
+  const geo = new T.BufferGeometry(); geo.setAttribute("position", new T.Float32BufferAttribute(pos,3)); geo.setAttribute("uv", new T.Float32BufferAttribute(uv,2)); geo.setIndex(idx); geo.computeVertexNormals();
+  if(s < 0){ const nrm = geo.attributes.normal; for(let i=0;i<nrm.count;i++){ if(nrm.getY(i) < 0){ nrm.setXYZ(i, -nrm.getX(i), -nrm.getY(i), -nrm.getZ(i)); } } }
+  const hill = new T.Mesh(geo, hillM); hill.receiveShadow = true; scene.add(hill);
+}
+const groundY = (x, z) => Math.abs(x) <= WALL ? BANK : hillH(Math.abs(x) - WALL, z, x > 0 ? 1.7 : 0);
+// rock outcrops in the hillside where the diversion tunnels go in
+[-14, 9].forEach(z=>{   for(let k=0;k<4;k++){ const b = mk(new T.DodecahedronGeometry(.35 + rnd()*.35, 0), M(["#8d939b","#7a8089","#a3a8ad"][k%3], 1), -WALL + .3, BANK + .2, z + (k<2 ? -1.8 - rnd()*.6 : 1.8 + rnd()*.6)); b.rotation.set(rnd()*3, rnd()*3, 0); } });
+for(const s of [-1,1]) for(let z=-106; z<66; z+=5){ if(rnd() < .4 && !(s < 0 && z > 6) && Math.abs(z) > 5){ const r = mk(new T.DodecahedronGeometry(.35 + rnd()*.5, 0), M(["#8d939b","#7a8089","#a3a8ad"][(rnd()*3)|0], 1), s*(WALL - .3 - rnd()*.6), BANK + .15, z + rnd()*5); r.rotation.set(rnd()*3, rnd()*3, 0); } }
+// pine forest along both rims, and snowy mountains far up the valley
+{ const trunkG = new T.CylinderGeometry(.18,.24,1.6,6); trunkG.translate(0,.8,0);
+  const coneG = [0,1,2].map(k=>{ const c = new T.ConeGeometry(1.6 - k*.38, 2.2, 8); c.translate(0, 1.9 + k*1.25, 0); return c; });
+  const greens = ["#2f6b3a","#3a7a40","#285c34","#447f45"];
+  const N = 900, trunks = new T.InstancedMesh(trunkG, M("#6b4a30",1), N), cones = coneG.map((c,k)=>new T.InstancedMesh(c, M(greens[k],.95), N));
+  const m4 = new T.Matrix4(), q = new T.Quaternion(), sc = new T.Vector3(), p = new T.Vector3(); let n = 0;
+  while(n < N){ const s = rnd() < .5 ? -1 : 1, z = -140 + rnd()*205, x = s*(WALL + 2.5 + Math.pow(rnd(),1.2)*55), k = .7 + rnd()*.9;
+    if(Math.abs(z - .7) < 7 && Math.abs(x) < WALL + 9) continue;
+    p.set(x, groundY(x, z) - .2, z); q.setFromAxisAngle(new T.Vector3(0,1,0), rnd()*6); sc.set(k, k*(.9+rnd()*.5), k); m4.compose(p, q, sc);
+    trunks.setMatrixAt(n, m4); cones.forEach(c=>c.setMatrixAt(n, m4)); n++; }
+  [trunks, ...cones].forEach(m=>{ m.castShadow = true; m.receiveShadow = true; scene.add(m); });
+  // a few pines down on the banks, away from the action
+  for(let k=0;k<26;k++){ const s = k%2 ? 1 : -1, z = -100 + rnd()*150; if(Math.abs(z) < 9 || (s<0 && z > 6 && z < 24)) continue; const x = s*(WALL - .9 - rnd()*1.5), t = .45 + rnd()*.3;
+    const g = new T.Group(); g.position.set(x, BANK, z); g.scale.setScalar(t); g.add(new T.Mesh(trunkG, M("#6b4a30",1))); coneG.forEach((c,j)=>g.add(new T.Mesh(c, M(greens[j],.95)))); g.traverse(o=>{ if(o.isMesh) o.castShadow = true; }); scene.add(g); }
+  const rockM = M("#7d8794", 1), snowM = M("#f4f8fb", .9);
+  [[-60,-190,70,46],[-10,-215,85,60],[45,-195,75,50],[95,-170,60,38],[-110,-165,60,36]].forEach(([x,z,r,h])=>{
+    const m = new T.Mesh(new T.ConeGeometry(r, h, 7), rockM); m.position.set(x, -6 + h/2, z); scene.add(m);
+    const cap = new T.Mesh(new T.ConeGeometry(r*.34, h*.34, 7), snowM); cap.position.set(x, -6 + h - h*.17 + .2, z); scene.add(cap); }); }
 // banks: sandy tops; the channel-facing side shows the ground layers (soil, mud, gravel, bedrock)
 const layersTex = canvasTex(256, 200, (g,w,h)=>{ const ppu = h/6.25, Y = y => (BANK - y)*ppu;
   g.fillStyle = "#8b6242"; g.fillRect(0,0,w,Y(-1)); g.fillStyle = "#5b4130"; g.fillRect(0,Y(-1),w,Y(-2)-Y(-1));
@@ -114,7 +158,7 @@ const layersTex = canvasTex(256, 200, (g,w,h)=>{ const ppu = h/6.25, Y = y => (B
   g.fillStyle = "#7d8088"; g.fillRect(0,Y(-3),w,h-Y(-3)); g.strokeStyle = "rgba(40,40,50,.35)"; g.lineWidth = 1.5;
   for(let i=0;i<10;i++){ g.beginPath(); let x = rnd()*w, y = Y(-3) + 4; g.moveTo(x,y); for(let k=0;k<5;k++){ x += (rnd()-.5)*20; y += 8; g.lineTo(x,y); } g.stroke(); }
   g.fillStyle = "#6f9a4a"; for(let x=0;x<w;x+=3){ g.fillRect(x, 0, 2, 2 + rnd()*5); } }, 28, 1);
-const layersM = new T.MeshStandardMaterial({map:layersTex, roughness:1}), sandM = M("#dcb889", 1), dirtM = M("#8b6242", 1);
+const layersM = new T.MeshStandardMaterial({map:layersTex, roughness:1}), sandM = M("#8cc05a", 1), dirtM = M("#8b6242", 1);
 for(const s of [-1,1]){ const mats = [dirtM, dirtM, sandM, dirtM, dirtM, dirtM]; mats[s < 0 ? 0 : 1] = layersM;
   mk(new T.BoxGeometry(WALL-CHW, BANK+6, 176), mats, s*(CHW + (WALL-CHW)/2), (BANK-6)/2, -22); }
 // channel floor: plain mud outside the work site; inside it, separate mud / gravel / bedrock slabs that get dug out
@@ -341,7 +385,7 @@ function place(P, x, y, z, face, sc){ P.root.position.set(x,y,z); P.root.scale.s
 const cams = {
   open:[.7,1.55,20.8, -3.5,.8,14.4], hero:[-3.0,1.05,18.2, -4.3,.8,15.0], rival:[-.5,1.0,18.6, -1.9,.75,14.6],
   walkoff:[-3.6,1.35,20.6, -5.4,.8,15.2], concrete:[-5.5,1.15,17.9, -6.2,1.0,15.2],
-  over:[8.5,17.5,23, -3.2,0,-2.5], coffer:[6.2,10.5,15.5, 0,-.6,0], pit:[2.3,4.4,5.6, -1.0,-2.4,-2.2], pour:[4.0,6.5,17, 0,1.0,0], damWide:[3.0,8.5,44, 0,4.5,0],
+  over:[4.0,15.5,25, -3.4,0,-2.5], coffer:[6.2,10.5,15.5, 0,-.6,0], pit:[2.3,4.4,5.6, -1.0,-2.4,-2.2], pour:[4.0,6.5,17, 0,1.0,0], damWide:[3.0,8.5,44, 0,4.5,0],
   dam:[4.5,9,31, 0,4.8,0], damHot:[3.5,7.5,27, 0,4.6,0], spill:[3.9,14.2,7.8, 6.0,11.2,-.8],
   reveal0:[0,1.6,47, 0,7.2,0], reveal1:[0,2.5,37, 0,6.8,0], end0:[2.6,1.5,28, -1.8,4.6,8], end1:[2.2,1.4,26.5, -1.9,4.8,8],
 };
