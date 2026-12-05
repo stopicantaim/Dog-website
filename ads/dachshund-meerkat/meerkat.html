@@ -1,0 +1,545 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@700;800;900&family=Caveat:wght@700&display=swap">
+<style>
+html,body{margin:0;background:#fff7ea;overflow:hidden}
+#stage{position:relative;overflow:hidden}
+canvas{display:block}
+.ov{position:absolute;inset:0;pointer-events:none;font-family:'Nunito',sans-serif;color:#2b2340}
+.capbox{position:absolute;left:50%;transform:translateX(-50%);width:92%;text-align:center;line-height:1.08}
+.w{display:inline-block;font-family:'Nunito',sans-serif;font-weight:900;color:#fff;-webkit-text-stroke:.09em #1d1830;paint-order:stroke fill;
+  text-shadow:.06em .07em 0 #1d1830;margin:0 .2em;text-transform:uppercase;letter-spacing:.01em}
+.hud{position:absolute;left:50%;display:inline-flex;align-items:center;gap:.35em;white-space:nowrap;font-family:'Fredoka',sans-serif;font-weight:700;
+  border:.11em solid #1d1830;border-radius:.45em;padding:.14em .6em;box-shadow:.12em .12em 0 #1d1830}
+.bad{background:#ff4b3e;color:#fff}
+.good{background:#34d8ec;color:#10283a}
+.mk{position:absolute;transform:translate(-50%,-50%);font-family:'Fredoka',sans-serif;font-weight:700;text-align:center}
+.brand{position:absolute;display:flex;align-items:center;gap:.35em;font-family:'Fredoka',sans-serif;font-weight:700;
+  background:rgba(255,247,234,.94);border:.1em solid #2b2340;border-radius:999px;padding:.18em .7em .18em .25em}
+.brand img{height:1.6em}
+.end{position:absolute;inset:0;background:#fff7ea;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:.45em}
+.end h1{font-family:'Fredoka',sans-serif;font-weight:700;margin:0;line-height:1.02}
+.end .cta{background:#ff6b4a;color:#fff;border:.12em solid #2b2340;border-radius:999px;padding:.3em 1em;font-family:'Fredoka',sans-serif;font-weight:700;box-shadow:.12em .12em 0 #2b2340}
+.end .hand{font-family:'Caveat',cursive;color:#ff6b4a}
+.stamp{display:inline-block;font-family:Fredoka,sans-serif;font-weight:700;letter-spacing:.06em;color:#fff;background:#ff8a3d;border:.12em solid #1d1830;border-radius:.3em;padding:.08em .5em;box-shadow:.12em .12em 0 #1d1830}
+</style>
+</head><body>
+<div id="stage"><div class="ov" id="ov"></div></div>
+<script src="../../js/three.min.js"></script>
+<script>
+"use strict";
+const T = THREE, Q = new URLSearchParams(location.search);
+const W = +Q.get("w")||1080, H = +Q.get("h")||1920, U = Math.min(W,H)/1080, portrait = H > W;
+const stage = document.getElementById("stage"); stage.style.width=W+"px"; stage.style.height=H+"px";
+const ov = document.getElementById("ov"); ov.style.fontSize = (40*U)+"px";
+const col = h => new T.Color(h).convertSRGBToLinear();
+const renderer = new T.WebGLRenderer({antialias:true, preserveDrawingBuffer:true});
+renderer.setPixelRatio(1); renderer.setSize(W,H); renderer.outputEncoding = T.sRGBEncoding;
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = T.PCFSoftShadowMap;
+stage.insertBefore(renderer.domElement, ov);
+const scene = new T.Scene();
+const camera = new T.PerspectiveCamera(40, W/H, .05, 300);
+scene.add(new T.HemisphereLight(0xfff6e6, 0xe8c48c, .75));
+const sun = new T.DirectionalLight(0xfff0d0, .95); sun.position.set(-5,9,7); sun.castShadow = true;
+sun.shadow.mapSize.set(2048,2048); Object.assign(sun.shadow.camera,{left:-6,right:6,top:6,bottom:-6,far:40}); sun.shadow.radius = 4; sun.shadow.bias = -.0006;
+scene.add(sun); scene.add(sun.target);
+const M = (c,r=.9,o={}) => new T.MeshStandardMaterial(Object.assign({color:col(c), roughness:r}, o));
+const lerp = (a,b,t)=>a+(b-a)*t, clamp = (x,a=0,b=1)=>Math.max(a,Math.min(b,x));
+const ease = t => t<.5 ? 4*t*t*t : 1-Math.pow(-2*t+2,3)/2;
+const ramp = (t,a,b) => ease(clamp((t-a)/(b-a)));
+const back = t => { const c=1.7; return 1 + (c+1)*Math.pow(t-1,3) + c*Math.pow(t-1,2); };   // overshoot
+// ── sky ────────────────────────────────────────────────────────────
+{ const c = document.createElement("canvas"); c.width = 4; c.height = 256; const g = c.getContext("2d");
+  const gr = g.createLinearGradient(0,0,0,256); gr.addColorStop(0,"#3f93d6"); gr.addColorStop(.55,"#8ec8ec"); gr.addColorStop(.82,"#f3e2c0"); gr.addColorStop(1,"#f7e8c8");
+  g.fillStyle = gr; g.fillRect(0,0,4,256); const tx = new T.CanvasTexture(c); tx.encoding = T.sRGBEncoding;
+  scene.add(new T.Mesh(new T.SphereGeometry(150,32,16), new T.MeshBasicMaterial({map:tx, side:T.BackSide, fog:false}))); }
+scene.fog = new T.Fog(col("#f1dcb4"), 24, 110);
+const sunDisc = new T.Mesh(new T.CircleGeometry(4.5,48), new T.MeshBasicMaterial({color:col("#fff6c8"), fog:false}));
+sunDisc.position.set(-30,16,-100); scene.add(sunDisc);
+const halo = new T.Mesh(new T.CircleGeometry(9,48), new T.MeshBasicMaterial({color:col("#fff1a8"), transparent:true, opacity:.35, fog:false}));
+halo.position.copy(sunDisc.position).add(new T.Vector3(0,0,-.5)); scene.add(halo);
+[sunDisc, halo].forEach(m=>m.lookAt(0,0,0));
+
+// ── the Kalahari: red sand, low dunes, dry grass tufts and a camel-thorn tree ──
+const sand = M("#e9b874",1), sand2 = M("#d89a58",1), sand3 = M("#f2c98a",1), rockM = M("#a8653c",.95), rockD = M("#8a4f2e",.95), grassM = M("#d9b25a",1), grassD = M("#b8903e",1), dark = M("#5a3a22",1);
+{ const g = new T.PlaneGeometry(260,260,180,180); g.rotateX(-Math.PI/2); const p = g.attributes.position;
+  for(let i=0;i<p.count;i++){ const x = p.getX(i), z = p.getZ(i), r = Math.hypot(x,z+1);
+    const k = clamp((r-5)/10); p.setY(i, k*(1.2*Math.sin(x*.16+z*.05) + .8*Math.sin(z*.21-x*.07+1.3) + .4*Math.sin(x*.4+z*.33)) + k*k*1.0); }
+  g.computeVertexNormals(); const m = new T.Mesh(g, sand); m.receiveShadow = true; scene.add(m); }
+function dune(x,z,sx,sy,sz,mat,ry){ const m = new T.Mesh(new T.SphereGeometry(1,48,24,0,Math.PI*2,0,Math.PI/2), mat); m.scale.set(sx,sy,sz); m.position.set(x,-.2,z); m.rotation.y = ry||0; m.receiveShadow = true; scene.add(m); return m; }
+dune(-26,-46,30,6,14,sand3,.3); dune(22,-52,34,8,16,sand,-.2); dune(-4,-70,40,10,18,sand2,0); dune(46,-30,20,5,12,sand3,.5); dune(-50,-20,22,4,14,sand,.2);
+dune(6,-14,9,1.4,5,sand3,-.15);
+function rock(x,z,s,m){ const r = new T.Mesh(new T.DodecahedronGeometry(s,0), m||rockM); r.position.set(x,s*.45,z); r.rotation.set(x,z,x*z); r.scale.y = .7; r.castShadow = r.receiveShadow = true; scene.add(r); }
+rock(-2.6,-1.6,.3); rock(-2.2,-1.3,.15,rockD); rock(2.9,-2.4,.38); rock(3.4,-2.1,.18,rockD); rock(-4.5,-5,.55); rock(5.5,-6,.5,rockD);
+function tuft(x,z,s){ const g = new T.Group(); for(let k=0;k<11;k++){ const b = new T.Mesh(new T.ConeGeometry(.018*s,.55*s,4), k%3 ? grassM : grassD); const a = k/11*Math.PI*2;
+    b.position.set(Math.cos(a)*.06*s, .25*s, Math.sin(a)*.06*s); b.rotation.set(Math.sin(a)*.5, 0, Math.cos(a)*.5); b.castShadow = true; g.add(b); } g.position.set(x,0,z); scene.add(g); }
+[[-1.9,-1.0,1.1],[-3.2,-2.6,1.3],[2.4,-1.4,1.0],[3.6,-3.4,1.4],[-1.2,-3.6,1.2],[1.4,-4.2,1.1],[-5,-3,1.5],[5.8,-2.2,1.3],[-3.8,.6,1.0],[3.3,.9,.9],[-6.5,-8,1.6],[7,-9,1.6]].forEach(a=>tuft(...a));
+// a camel-thorn tree on the horizon
+{ const tr = new T.Group(); tr.position.set(-7.5,0,-13); scene.add(tr); const bark = M("#5a3a22",.9);
+  const trunk = new T.Mesh(new T.CylinderGeometry(.14,.22,2.4,8), bark); trunk.position.y = 1.2; trunk.rotation.z = .08; tr.add(trunk);
+  [[-.9,2.5,.5],[.9,2.6,-.5],[0,2.7,0]].forEach(([x,y,r])=>{ const br = new T.Mesh(new T.CylinderGeometry(.05,.09,1.4,6), bark); br.position.set(x*.5,y-.4,0); br.rotation.z = -x*.7; tr.add(br); });
+  const crown = new T.Mesh(new T.SphereGeometry(1,24,12), M("#7d8a3a",1)); crown.scale.set(2.4,.45,1.6); crown.position.y = 2.9; crown.castShadow = true; tr.add(crown); }
+// the burrow: a dark hole and a mound of dug-out sand behind it
+const hole = new T.Mesh(new T.CircleGeometry(.36,40), M("#4a2a16",1)); hole.rotation.x = -Math.PI/2; hole.position.set(1.15,.006,.08); hole.scale.set(1,.55,1); scene.add(hole);
+const mound = new T.Mesh(new T.SphereGeometry(.5,32,16,0,Math.PI*2,0,Math.PI/2), sand2); mound.position.set(-.55,0,-.12); mound.scale.set(1,.5,.7); mound.receiveShadow = mound.castShadow = true; scene.add(mound);
+const grains = []; for(let k=0;k<60;k++){ const m = new T.Mesh(new T.SphereGeometry(.018+.012*((k*37)%5)/5,6,4), k%3?sand2:sand3); m.castShadow = true; scene.add(m); grains.push(m); }
+const puffs = []; for(let k=0;k<10;k++){ const m = new T.Mesh(new T.SphereGeometry(.09,12,8), new T.MeshStandardMaterial({color:col("#f2d3a0"), transparent:true, opacity:.85, roughness:1})); scene.add(m); puffs.push(m); }
+// ── the paper puppet: one paper card, redrawn every frame so it can change shape ──
+const grain = (()=>{ const c = document.createElement("canvas"); c.width = c.height = 256; const x = c.getContext("2d");
+  const im = x.createImageData(256,256); let s = 7; const rnd = ()=>{ s = (s*16807)%2147483647; return s/2147483647; };
+  for(let i=0;i<im.data.length;i+=4){ const v = 205 + rnd()*50; im.data[i]=im.data[i+1]=im.data[i+2]=v; im.data[i+3]=255; }
+  x.putImageData(im,0,0); x.globalAlpha = .16; x.strokeStyle = "#8a7a60"; x.lineWidth = .7;
+  for(let k=0;k<140;k++){ const a = rnd()*Math.PI*2, l = 4+rnd()*14, px = rnd()*256, py = rnd()*256; x.beginPath(); x.moveTo(px,py); x.lineTo(px+Math.cos(a)*l, py+Math.sin(a)*l); x.stroke(); }
+  return c; })();
+const hx2 = h => [parseInt(h.slice(1,3),16), parseInt(h.slice(3,5),16), parseInt(h.slice(5,7),16)];
+const mix = (a,b,t) => { const A = hx2(a), B = hx2(b); return "rgb("+A.map((v,i)=>Math.round(lerp(v,B[i],t))).join(",")+")"; };
+// a path is a list of [cmd, ...numbers]; two paths with the same commands can be blended
+function mp(a,b,t){ const p = new Path2D(); a.forEach((s,i)=>{ const n = s.slice(1).map((v,k)=>lerp(v,b[i][k+1],t)); p[{M:"moveTo",L:"lineTo",C:"bezierCurveTo",Q:"quadraticCurveTo"}[s[0]]](...n); }); p.closePath(); return p; }
+const parse = d => { const out = []; const tk = d.trim().split(/\s+/); let i = 0; while(i<tk.length){ const c = tk[i++], n = {M:2,L:2,C:6,Q:4,Z:0}[c]; if(c==="Z") continue; out.push([c, ...tk.slice(i,i+n).map(Number)]); i += n; } return out; };
+
+const PPU = 340, BX = [-1.0, -.12, 1.0, 1.62];       // x0, y0, x1, y1 in dog units (x forward, y up, ground at 0)
+const CW = Math.ceil((BX[2]-BX[0])*PPU), CH = Math.ceil((BX[3]-BX[1])*PPU);
+const dc = document.createElement("canvas"); dc.width = CW; dc.height = CH; const g = dc.getContext("2d");
+const keep = document.createElement("canvas"); keep.width = CW; keep.height = CH; const kg = keep.getContext("2d");
+const dtex = new T.CanvasTexture(dc); dtex.encoding = T.sRGBEncoding; dtex.anisotropy = 8;
+const card = new T.Mesh(new T.PlaneGeometry(BX[2]-BX[0], BX[3]-BX[1]), new T.MeshStandardMaterial({map:dtex, transparent:true, alphaTest:.4, side:T.DoubleSide, roughness:.95}));
+card.position.set((BX[0]+BX[2])/2, (BX[1]+BX[3])/2, 0); card.castShadow = true;
+card.customDepthMaterial = new T.MeshDepthMaterial({depthPacking:T.RGBADepthPacking, map:dtex, alphaTest:.4});
+const dogTilt = new T.Group(); dogTilt.add(card);
+const dogYaw = new T.Group(); dogYaw.add(dogTilt);
+const dog = new T.Group(); dog.add(dogYaw); scene.add(dog);
+
+function base(p, c){ g.save(); g.shadowColor = "rgba(60,35,10,.35)"; g.shadowBlur = 7; g.shadowOffsetX = 3; g.shadowOffsetY = 4;
+  g.fillStyle = "#fffaf0"; g.strokeStyle = "#fffaf0"; g.lineWidth = .026; g.lineJoin = "round"; g.fill(p); g.stroke(p); g.restore(); g.fillStyle = c; g.fill(p); }
+function layer(clip, p, c, sh){ g.save(); if(clip) g.clip(clip); g.shadowColor = "rgba(40,20,5,"+(sh==null?.28:sh)+")"; g.shadowBlur = 5; g.shadowOffsetX = 2; g.shadowOffsetY = 3; g.fillStyle = c; g.fill(p); g.restore(); }
+const ell = (x,y,rx,ry,rot) => { const p = new Path2D(); p.ellipse(x,y,rx,ry,rot||0,0,Math.PI*2); return p; };
+const DP = {head:[.5,.6], tail:[-.6,.1], paw:[.3,0]};
+function leg(px,py,ang,len,wid,c,pawc,burn,claws){
+  g.save(); g.translate(px,py); g.rotate(ang);
+  const p = new Path2D(); p.moveTo(-wid*.75, .05); p.quadraticCurveTo(-wid*.7,-len*.45,-wid*.34,-len+.03); p.lineTo(wid*.36,-len+.03); p.quadraticCurveTo(wid*.62,-len*.45,wid*.7,.05); p.closePath();
+  base(p, c);
+  const paw = ell(.018,-len+.025,wid*.78,.032); base(paw, pawc);
+  if(claws>0){ g.save(); g.strokeStyle = "#2a1a10"; g.lineWidth = .011; g.lineCap = "round"; for(let k=0;k<3;k++){ const x0 = .018 + wid*.35 + k*.006, y0 = -len + .035 - k*.012;
+      g.beginPath(); g.moveTo(x0, y0); g.quadraticCurveTo(x0 + .05*claws, y0 + .005, x0 + .065*claws, y0 - .03*claws); g.stroke(); } g.restore(); }
+  if(burn>0){ g.save(); g.globalAlpha = burn*.8; g.fillStyle = "#ff5a2a"; g.fill(paw); g.restore(); }
+  g.restore(); }
+
+const D = {fox:0, up:0, mask:0, claws:0, burn:0, walk:0, walkAmt:0, dig:0, splay:0, pant:0, blink:0, squint:0, chomp:0, lean:0};
+const rot = (a, x, y) => [x*Math.cos(a) - y*Math.sin(a), x*Math.sin(a) + y*Math.cos(a)];
+function drawDog(){
+  const f = D.fox, up = D.up;
+  g.setTransform(1,0,0,1,0,0); g.globalCompositeOperation = "source-over"; g.globalAlpha = 1; g.clearRect(0,0,CW,CH);
+  g.setTransform(PPU,0,0,-PPU,-BX[0]*PPU,BX[3]*PPU);
+  const coat = mix("#b2552a","#c9a578",f), coatD = mix("#8e3f1c","#a9855a",f), belly = mix("#d48850","#ecd8b4",f), earC = mix("#7e3514","#2e2018",f);
+  const legH = lerp(.15,.21,f), H = [-.3, legH + .02], A = up*1.28 - D.lean*.5, Lt = lerp(.82,.62,f), ry = lerp(.13,.1,f);
+  const P = (a,b) => { const r = rot(A, a, b); return [H[0] + r[0], H[1] + r[1]]; };
+  const sw = Math.sin(D.walk)*.38*D.walkAmt, L = k => k*D.splay;
+  const C = P(Lt - .2, -ry*.55), N = P(Lt - .1, ry*.5);
+  const frontLen = lerp(C[1] + .005, legH*.72, up), frontAng = up*.35;
+  // far legs
+  leg(H[0] + .05, H[1] + .02, sw - L(.5), legH + .02, lerp(.075,.055,f), coatD, mix("#6e2e12","#8a6a48",f), D.burn, 0);
+  leg(C[0] - .03, C[1] + .03, -sw*(1-up) + frontAng + L(.5) - D.dig*(.5 + .6*Math.sin(D.walk*2+1)), frontLen + .02, lerp(.07,.05,f), coatD, mix("#6e2e12","#8a6a48",f), D.burn, D.claws);
+  // tail: a little dachshund whip → a long thin meerkat tail, used as a tripod when it stands
+  { const R = P(-.08, .02), e0 = [R[0] - .26, R[1] + .14], e1 = [R[0] - .44, R[1] + .02], e2 = [H[0] - .36, .012];
+    const em = [lerp(e0[0], e1[0], f), lerp(e0[1], e1[1], f)], E2 = [lerp(em[0], e2[0], up), lerp(em[1], e2[1], up)];
+    const cx = lerp((R[0]+E2[0])/2 - .02, H[0] - .18, up), cy = lerp((R[1]+E2[1])/2 + .1, .05, up);
+    DP.tail = E2; const N2 = 14; for(let k=N2-1;k>=0;k--){ const u0 = k/N2, u1 = (k+1)/N2, q = u => [ (1-u)*(1-u)*R[0] + 2*u*(1-u)*cx + u*u*E2[0], (1-u)*(1-u)*R[1] + 2*u*(1-u)*cy + u*u*E2[1] ];
+      const a = q(u0), b = q(u1); g.save(); g.strokeStyle = (u0 > .72 && f > .2) ? mix(mix("#b2552a","#c9a578",f), "#2a1a10", f) : coat; g.lineCap = "round"; g.lineWidth = lerp(.055, .016, u0)*lerp(1,.85,f);
+      g.shadowColor = "rgba(60,35,10,.3)"; g.shadowBlur = 5; g.shadowOffsetX = 2; g.shadowOffsetY = 3; g.beginPath(); g.moveTo(a[0],a[1]); g.lineTo(b[0],b[1]); g.stroke(); g.restore(); } }
+  // body
+  const bc = P(Lt/2 - .1, 0), body = ell(bc[0], bc[1], Lt/2 + .02, ry, A);
+  const nc = [(C[0] + N[0])/2 + .03, (C[1] + N[1])/2 + .03], neck = ell(nc[0], nc[1], .1, .11, A + .4);
+  base(body, coat); base(neck, coat); g.fillStyle = coat; g.fill(body);
+  layer(body, ell(...P(Lt/2 - .05, -ry*.75), Lt/2, ry*.55, A), belly, .06);
+  if(f > .2){ g.save(); g.clip(body); g.globalAlpha = clamp((f-.2)/.6)*.55; g.strokeStyle = "#6a4a2a"; g.lineWidth = .02; g.lineCap = "round";
+    for(let k=0;k<7;k++){ const a = P(-.04 + k*.075, ry*.95), b = P(-.03 + k*.075, ry*.45); g.beginPath(); g.moveTo(a[0],a[1]); g.lineTo(b[0],b[1]); g.stroke(); } g.restore(); }
+  // near legs
+  leg(H[0] - .02, H[1], -sw + L(.6), legH + .02, lerp(.085,.06,f), coat, mix("#8e3f1c","#b08a60",f), D.burn, 0);
+  leg(C[0] + .02, C[1] + .02, sw*(1-up) + frontAng + .12*up - L(.5) - D.dig*(.6 + .7*Math.sin(D.walk*2)), frontLen, lerp(.075,.055,f), coat, mix("#8e3f1c","#b08a60",f), D.burn, D.claws);
+  // head: it always faces forward, even when the body stands up
+  const _q = 0; const hx = N[0] + lerp(.12, .07, up) - .03*D.lean, hy = N[1] + lerp(.08, .1, up) - .1*D.lean, rx = lerp(.13,.1,f), hr = lerp(.11,.095,f), sn = lerp(.22,.12,f);
+  DP.head = [hx, hy]; DP.paw = [C[0] + .02, C[1] + .02 - frontLen];
+  const head = ell(hx, hy, rx, hr, -.1);
+  const snout = new Path2D(); snout.moveTo(hx + rx*.3, hy + .05); snout.quadraticCurveTo(hx + rx + sn*.5, hy + .03, hx + rx + sn, hy - .02); snout.quadraticCurveTo(hx + rx + sn*.6, hy - .085, hx + rx*.2, hy - .075); snout.closePath();
+  // the floppy dachshund ear goes behind; the small dark meerkat ear sits on the side
+  base(head, coat); base(snout, coat); g.fillStyle = coat; g.fill(head);
+  layer(snout, ell(hx + rx + sn*.4, hy - .06, sn*.7, .04), belly, .06);
+  g.save(); g.fillStyle = "#1c1412"; g.fill(ell(hx + rx + sn - .01, hy - .02, .026, .022, -.2)); g.restore();
+  if(D.chomp > 0){ const m = new Path2D(); m.moveTo(hx + rx*.5, hy - .06); m.lineTo(hx + rx + sn*.85, hy - .05); m.lineTo(hx + rx + sn*.6, hy - .06 - .08*D.chomp); m.closePath(); layer(null, m, "#5a1a1a", .1);
+    g.fillStyle = "#fffaf0"; for(let k=0;k<3;k++){ const tx = hx + rx*.7 + k*sn*.25; const tp = new Path2D(); tp.moveTo(tx,hy-.06); tp.lineTo(tx+.012,hy-.06-.025*D.chomp); tp.lineTo(tx+.024,hy-.06); g.fill(tp); } }
+  else { g.save(); g.strokeStyle = "#1c1412"; g.lineWidth = .011; g.lineCap = "round"; g.beginPath(); g.moveTo(hx + rx + sn - .03, hy - .045); g.quadraticCurveTo(hx + rx + sn*.4, hy - .075, hx + rx*.5, hy - .055); g.stroke(); g.restore(); }
+  if(D.pant>0){ const tg = new Path2D(); const tx = hx + rx + sn*.5; tg.moveTo(tx - .04, hy - .06); tg.quadraticCurveTo(tx, hy - .06 - .08*D.pant, tx + .03, hy - .09 - .03*D.pant); tg.quadraticCurveTo(tx + .04, hy - .06, tx + .02, hy - .055); tg.closePath(); layer(null, tg, "#ff7d8c", .2); }
+  const ex = hx + rx*.42, ey = hy + .025, er = lerp(.034,.03,f);
+  if(D.mask > 0){ g.save(); g.globalAlpha = D.mask; g.fillStyle = "#2a1a10"; g.fill(ell(ex - .004, ey - .004, er*1.9, er*1.45, -.35)); g.restore(); }
+  if(D.blink > .5 || D.squint > .5){ g.save(); g.strokeStyle = D.mask > .5 ? "#fffaf0" : "#1c1412"; g.lineWidth = .013; g.lineCap = "round"; g.beginPath(); g.moveTo(ex-er,ey); g.quadraticCurveTo(ex,ey-er*.6,ex+er,ey); g.stroke(); g.restore(); }
+  else { g.fillStyle = "#1a1210"; g.fill(ell(ex,ey,er,er)); g.fillStyle = mix("#5a2a10","#3a2a1a",f); g.fill(ell(ex+.006,ey+.002,er*.62,er*.62));
+    g.fillStyle = "#0d0909"; g.fill(ell(ex+.009,ey+.002,er*.36,er*.36)); g.fillStyle = "#fff"; g.fill(ell(ex+er*.38,ey+er*.4,er*.28,er*.28)); g.fill(ell(ex-er*.2,ey-er*.35,er*.12,er*.12)); }
+  if(f < 1){ g.save(); const s = 1 - f*.97; g.translate(hx - rx*.35, hy + .06); g.scale(s, s); g.rotate(.25); base(ell(0, -.1, .07, .15, 0), earC); g.restore(); }
+  if(f > 0){ g.save(); g.translate(hx - rx*.45, hy + .05); g.scale(f, f); base(ell(0, 0, .035, .03, 0), earC); g.restore(); }
+  g.setTransform(1,0,0,1,0,0);
+  kg.clearRect(0,0,CW,CH); kg.drawImage(dc,0,0);
+  g.globalCompositeOperation = "multiply"; g.globalAlpha = .4; g.fillStyle = g.createPattern(grain,"repeat"); g.fillRect(0,0,CW,CH);
+  g.globalAlpha = 1; g.globalCompositeOperation = "destination-in"; g.drawImage(keep,0,0); g.globalCompositeOperation = "source-over";
+  dtex.needsUpdate = true;
+}
+
+const M3 = (c, r=.75, o={}) => new T.MeshStandardMaterial(Object.assign({color:col(c), roughness:r}, o));
+
+// ── the cargo plane it gets dropped from (toy-like, low-poly) ──
+const cargo = new T.Group(); scene.add(cargo);
+{ const bodyM = M3("#f4ead6",.6), redM = M3("#d8402e",.55), darkM = M3("#2b2340",.5), glassM = M3("#8fd3f4",.2,{metalness:.2});
+  const fus = new T.Mesh(new T.CylinderGeometry(.34,.28,2.6,24), bodyM); fus.rotation.z = Math.PI/2; fus.castShadow = true; cargo.add(fus);
+  const nose = new T.Mesh(new T.SphereGeometry(.34,24,16), bodyM); nose.scale.set(.8,1,1); nose.position.x = 1.3; cargo.add(nose);
+  const tailc = new T.Mesh(new T.ConeGeometry(.28,.8,24), bodyM); tailc.rotation.z = Math.PI/2; tailc.position.x = -1.7; cargo.add(tailc);
+  const stripe = new T.Mesh(new T.CylinderGeometry(.345,.31,1.6,24,1,true), redM); stripe.rotation.z = Math.PI/2; stripe.position.x = .1; stripe.scale.set(1,1,1); cargo.add(stripe);
+  const wing = new T.Mesh(new T.BoxGeometry(.7,.06,3.6), bodyM); wing.position.set(.2,.05,0); wing.castShadow = true; cargo.add(wing);
+  [-1,1].forEach(s=>{ const tip = new T.Mesh(new T.BoxGeometry(.7,.065,.3), redM); tip.position.set(.2,.05,s*1.7); cargo.add(tip); });
+  const tp = new T.Mesh(new T.BoxGeometry(.4,.05,1.3), bodyM); tp.position.set(-1.85,.12,0); cargo.add(tp);
+  const fin = new T.Mesh(new T.BoxGeometry(.5,.6,.05), redM); fin.position.set(-1.85,.4,0); cargo.add(fin);
+  for(let k=0;k<5;k++){ const w = new T.Mesh(new T.SphereGeometry(.07,12,8), glassM); w.scale.set(1,1,.3); w.position.set(.9-k*.35,.12,.33); cargo.add(w); }
+  const cock = new T.Mesh(new T.SphereGeometry(.2,16,12), glassM); cock.scale.set(1.1,.7,1.3); cock.position.set(1.15,.2,0); cargo.add(cock);
+  cargo.props = [];
+  [[1.62,0,0],[.6,0,1.0],[.6,0,-1.0]].forEach(([x,y,z])=>{ const hub = new T.Group(); hub.position.set(x,y,z);
+    if(z){ const eng = new T.Mesh(new T.CylinderGeometry(.13,.15,.5,16), darkM); eng.rotation.z = Math.PI/2; eng.position.x = -.25; hub.add(eng); }
+    const blade = new T.Mesh(new T.BoxGeometry(.03,.9,.08), darkM); hub.add(blade); const b2 = blade.clone(); b2.rotation.x = Math.PI/2; hub.add(b2);
+    cargo.add(hub); cargo.props.push(hub); });
+  cargo.hatch = new T.Mesh(new T.BoxGeometry(.5,.04,.4), redM); cargo.hatch.position.set(-.2,-.32,0); cargo.add(cargo.hatch); }
+cargo.visible = false;
+// ── the plane's own story: it sputters, trails smoke, nosedives and crashes behind the dunes; the pilot parachutes down at the end ──
+const smokeM = () => new T.MeshStandardMaterial({color:col("#3a3438"), transparent:true, opacity:.6, roughness:1, depthWrite:false});
+const trail = []; for(let k=0;k<34;k++){ const m = new T.Mesh(new T.SphereGeometry(.18,10,8), smokeM()); m.visible = false; scene.add(m); trail.push(m); }
+const fire = []; for(let k=0;k<14;k++){ const m = new T.Mesh(new T.SphereGeometry(.5,14,10), new T.MeshBasicMaterial({color:col(k%3?"#ff8a2a":"#ffd24a"), transparent:true, opacity:1, depthWrite:false})); m.visible = false; scene.add(m); fire.push(m); }
+const column = []; for(let k=0;k<26;k++){ const m = new T.Mesh(new T.SphereGeometry(.4,10,8), smokeM()); m.visible = false; scene.add(m); column.push(m); }
+const CRASH_T = 8.85, CRASH = new T.Vector3(-1.7, .2, -14);
+function planeBG(tt){            // the background flight, 3.0 s → CRASH_T
+  const u = clamp((tt-3.0)/(CRASH_T-3.0));
+  return [lerp(3.6, CRASH.x, u) + .4*Math.sin(u*8)*(1-u), lerp(5.6, CRASH.y, Math.pow(u,2.2)), CRASH.z, u]; }
+// the pilot under a parachute
+const chute = new T.Group(); scene.add(chute); chute.visible = false;
+{ const dome = new T.Mesh(new T.SphereGeometry(.55,20,10,0,Math.PI*2,0,Math.PI/2), new T.MeshStandardMaterial({color:col("#d8402e"), roughness:.7, side:T.DoubleSide})); dome.scale.y = .6; dome.position.y = 1.1; chute.add(dome);
+  const stripe = new T.Mesh(new T.SphereGeometry(.555,20,10,0,Math.PI*2,Math.PI*.18,Math.PI*.12), new T.MeshStandardMaterial({color:col("#fffaf0"), roughness:.7, side:T.DoubleSide})); stripe.scale.y = .6; stripe.position.y = 1.1; chute.add(stripe);
+  [[.5,0],[-.5,0],[0,.5],[0,-.5]].forEach(([x,z])=>{ const l = new T.Mesh(new T.CylinderGeometry(.006,.006,1.0,4), new T.MeshBasicMaterial({color:0x3a3046})); l.position.set(x*.5,.62,z*.5); l.rotation.set(z*.9,0,-x*.9); chute.add(l); });
+  const pb = new T.Mesh(new T.CylinderGeometry(.09,.1,.3,12), new T.MeshStandardMaterial({color:col("#7a5a3a"), roughness:.8})); pb.position.y = .15; chute.add(pb);
+  const ph = new T.Mesh(new T.SphereGeometry(.09,14,10), new T.MeshStandardMaterial({color:col("#f2c9a0"), roughness:.7})); ph.position.y = .37; chute.add(ph);
+  const gog = new T.Mesh(new T.BoxGeometry(.05,.04,.17), new T.MeshStandardMaterial({color:col("#3a3046"), roughness:.4})); gog.position.set(.07,.39,0); chute.add(gog); }
+function updateCrash(tn){
+  // the plane: intro pass (handled by the intro), then the background flight
+  if(tn >= 3.0 && tn < CRASH_T){ const [x,y,z,u] = planeBG(tn); cargo.visible = true; cargo.position.set(x,y,z); cargo.scale.setScalar(.6);
+    cargo.rotation.set(.25*Math.sin(tn*2.3), Math.PI, -(.05 + .75*u*u)); cargo.props.forEach((p,k)=>p.rotation.x = tn*(k===1 && u>.5 ? 8 : 60)); }
+  // the smoke trail behind it
+  trail.forEach((m,k)=>{ const tt = tn - k*.13; const on = tn >= 3.0 && tt >= 3.0 && tt < CRASH_T && tn < CRASH_T + 1.2; m.visible = on; if(!on) return;
+    const [x,y,z,u] = planeBG(tt); const age = tn - tt; m.position.set(x + .6 + age*.15, y + .05 + age*.25, z); m.scale.setScalar(.25 + age*.5 + u*.35); m.material.opacity = Math.max(0, .4*(1 - age/4.5)*(tn < CRASH_T ? 1 : 1-(tn-CRASH_T)/1.2)); });
+  // the fireball
+  fire.forEach((m,k)=>{ const a = tn - CRASH_T - k*.02, on = a > 0 && a < 1.1; m.visible = on; if(!on) return; const dir = k/fire.length*Math.PI*2;
+    m.position.set(CRASH.x + Math.cos(dir)*a*1.6, CRASH.y + .3 + Math.abs(Math.sin(dir*1.7))*a*1.8, CRASH.z + Math.sin(dir)*.5); m.scale.setScalar(.4 + 2.2*Math.min(1,a*3)); m.material.opacity = Math.max(0, 1 - a/1.1); });
+  // the smoke column that keeps rising from the wreck
+  column.forEach((m,k)=>{ const a = tn - CRASH_T - .2; if(a <= 0){ m.visible = false; return; } const ph = (a*.22 + k/column.length)%1; const born = a*.22 > k/column.length*.6;
+    m.visible = born; if(!born) return; m.position.set(CRASH.x + ph*1.4 + Math.sin(k)*.3, CRASH.y + .4 + ph*6.5, CRASH.z); m.scale.setScalar(.8 + ph*2.6); m.material.opacity = .55*(1-ph); });
+  // the pilot floats down at the reveal
+  const pu = clamp((tn-PILOT)/4.0); chute.visible = tn > PILOT; if(chute.visible){ chute.position.set(lerp(-1.1,-1.5,pu) + .15*Math.sin(tn*1.6), lerp(2.5,1.25,pu), -6); chute.rotation.z = .12*Math.sin(tn*1.6); }
+}
+
+// ── extras: junk falls out of the plane, a "?" mystery crate, and the dog's double-take at the crash ──
+const XM = (c, r=.6, o={}) => new T.MeshStandardMaterial(Object.assign({color:col(c), roughness:r}, o));
+const mk = (geo, mat, x=0, y=0, z=0) => { const m = new T.Mesh(geo, mat); m.position.set(x,y,z); m.castShadow = m.receiveShadow = true; return m; };
+// the junk: each falls from the plane at `rel`, lands at (x, z) at `land`, then does its gag
+function suitcase(){ const g = new T.Group(); const base = mk(new T.BoxGeometry(.5,.16,.34), XM("#8a5a34",.7), 0,.08,0); g.add(base);
+  const lidP = new T.Group(); lidP.position.set(-.25,.16,0); const lid = mk(new T.BoxGeometry(.5,.08,.34), XM("#9a6a3c",.7), .25,.04,0); lidP.add(lid);
+  const handle = mk(new T.TorusGeometry(.05,.012,8,16,Math.PI), XM("#3a2a1a",.5), .25,.1,0); lidP.add(handle); g.add(lidP); g.lid = lidP;
+  g.clothes = ["#ff6b4a","#34d8ec","#ffd24a","#8a4a8a"].map((c,k)=>{ const m = mk(new T.BoxGeometry(.16,.03,.12), XM(c,.9), 0,.14,0); m.visible = false; g.add(m); return m; }); return g; }
+function beachball(){ const g = new T.Group(); const c = document.createElement('canvas'); c.width = 256; c.height = 128; const x = c.getContext('2d'); ['#ff6b4a','#fffaf0','#34d8ec','#fffaf0','#ffd24a','#fffaf0'].forEach((cc,i)=>{ x.fillStyle = cc; x.fillRect(i*256/6,0,256/6+1,128); });
+  const tx = new T.CanvasTexture(c); tx.encoding = T.sRGBEncoding; g.add(mk(new T.SphereGeometry(.15,24,16), new T.MeshStandardMaterial({map:tx, roughness:.35}), 0,.15,0)); return g; }
+function chicken(){ const g = new T.Group(); const y = XM("#ffd84a",.5);
+  g.add(mk(new T.SphereGeometry(.12,20,14), y, 0,.1,0)); g.children[0].scale.set(1.5,.8,.8);
+  const neck = mk(new T.CylinderGeometry(.035,.05,.22,12), y, .16,.22,0); neck.rotation.z = -.5; g.add(neck);
+  g.add(mk(new T.SphereGeometry(.06,14,10), y, .23,.33,0));
+  const comb = mk(new T.SphereGeometry(.035,10,8), XM("#e0302a",.6), .22,.4,0); comb.scale.set(1.3,.8,.5); g.add(comb);
+  const beak = mk(new T.ConeGeometry(.025,.08,10), XM("#ff8a2a",.5), .3,.33,0); beak.rotation.z = -Math.PI/2; g.add(beak);
+  [.02,-.02].forEach(z=>g.add(mk(new T.SphereGeometry(.01,8,6), XM("#111",.3), .25,.35,z*2.4))); return g; }
+function toaster(){ const g = new T.Group(); const body = mk(new T.BoxGeometry(.3,.2,.18), XM("#c9ced6",.25,{metalness:.6}), 0,.1,0); g.add(body);
+  g.add(mk(new T.BoxGeometry(.04,.06,.02), XM("#3a3046",.5), .12,.12,.1));
+  g.toast = [-.05,.05].map(x=>{ const t = mk(new T.BoxGeometry(.03,.14,.13), XM("#d9a35a",.9), x,.16,0); g.add(t); return t; }); return g; }
+function bowling(){ const g = new T.Group(); const b = mk(new T.SphereGeometry(.13,24,18), XM("#1d1830",.15,{metalness:.2}), 0,.13,0); g.add(b);
+  [[.06,.22,.05],[.1,.2,-.02],[.04,.24,-.05]].forEach(([x,y,z])=>g.add(mk(new T.SphereGeometry(.018,8,6), XM("#000",.9), x,y,z))); return g; }
+const JUNK = [
+  {o:suitcase(), rel:.95, land:1.8, x:-.85, z:-.7, spin:5, gag:"burst"},
+  {o:beachball(),  rel:1.05, land:2.1, x:.15, z:-1.6, spin:7, gag:"squeak"},
+  {o:toaster(),  rel:1.15, land:2.4, x:1.7, z:-1.5, spin:6, gag:"toast"},
+  {o:bowling(),  rel:1.25, land:2.7, x:-.6, z:.05, spin:3, gag:"roll"},
+];
+JUNK.forEach(j=>{ scene.add(j.o); j.o.visible = false; j.o.scale.setScalar(1.7); });
+const JS = 1.7;
+// the mystery crate
+const crate = new T.Group(); scene.add(crate); crate.visible = false;
+{ const c = document.createElement("canvas"); c.width = c.height = 256; const g = c.getContext("2d");
+  g.fillStyle = "#b07a42"; g.fillRect(0,0,256,256); g.strokeStyle = "#7a4e28"; g.lineWidth = 10; g.strokeRect(10,10,236,236);
+  g.beginPath(); g.moveTo(10,10); g.lineTo(246,246); g.stroke(); for(let y=64;y<256;y+=64){ g.lineWidth = 3; g.beginPath(); g.moveTo(10,y); g.lineTo(246,y); g.stroke(); }
+  g.fillStyle = "#fffaf0"; g.beginPath(); g.arc(128,128,62,0,Math.PI*2); g.fill(); g.lineWidth = 6; g.strokeStyle = "#1d1830"; g.stroke();
+  g.fillStyle = "#ff6b4a"; g.font = "700 110px Fredoka, sans-serif"; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText("?",128,136);
+  const tx = new T.CanvasTexture(c); tx.encoding = T.sRGBEncoding; crate.tex = tx; crate.canvas = c;
+  const mat = new T.MeshStandardMaterial({map:tx, roughness:.85});
+  crate.scale.setScalar(1.3); crate.box = mk(new T.BoxGeometry(.5,.5,.5), mat, 0,.25,0); crate.add(crate.box);
+  crate.lid = mk(new T.BoxGeometry(.54,.06,.54), XM("#9a6a3c",.8), 0,.53,0); crate.add(crate.lid);
+  // inside: a tiny pair of sunglasses
+  const ears = new T.Group(); ears.visible = false; crate.add(ears); crate.ears = ears;
+  [-1,1].forEach(s=>{ const lens = mk(new T.CylinderGeometry(.09,.09,.03,24), XM("#1d1830",.15,{metalness:.4}), s*.11,0,0); lens.rotation.x = Math.PI/2; ears.add(lens);
+    const rim = mk(new T.TorusGeometry(.09,.015,8,24), XM("#ff5fa2",.4), s*.11,0,.016); ears.add(rim); });
+  ears.add(mk(new T.BoxGeometry(.06,.02,.02), XM("#ff5fa2",.4), 0,.03,.016));
+  if(false) [-1,1].forEach(s=>{ const e = mk(new T.ConeGeometry(.12,.42,20), XM("#ecd0a0",.7), s*.16,.28,0); e.scale.z = .35; e.rotation.z = -s*.25; ears.add(e);
+    const ei = mk(new T.ConeGeometry(.08,.32,20), XM("#f7d2bd",.7), s*.16,.26,.02); ei.scale.z = .3; ei.rotation.z = -s*.25; ears.add(ei); }); }
+const CRATE = {rel:.9, land:2.0, x:-.55, z:-2.0}; let CRATE_OPEN = 99;
+function fallPos(j, tn){       // from the plane's hatch to the landing spot, with a spin
+  const px = -4.6 + 6.1*j.rel - .2, py = 4.6 - .35, u = clamp((tn-j.rel)/(j.land-j.rel));
+  return [lerp(px, j.x, u), py*(1-u*u), lerp(-.2, j.z, u), u]; }
+function updateExtras(tn){
+  JUNK.forEach((j,k)=>{ const o = j.o; o.visible = tn >= j.rel; if(!o.visible) return;
+    if(tn < j.land){ const [x,y,z] = fallPos(j, tn); o.position.set(x,y,z); o.rotation.set(tn*j.spin*.7, tn*j.spin*.4, tn*j.spin); return; }
+    const a = tn - j.land, hop = a < .35 ? .25*4*(a/.35)*(1-a/.35) : 0;
+    o.position.set(j.x, hop, j.z); o.rotation.set(0, .4*k, a < .35 ? .3*(1-a/.35)*Math.sin(a*30) : 0);
+    if(j.gag==="burst"){ const u = clamp(a/.25); o.lid.rotation.z = -1.9*back(u)*.9; o.clothes.forEach((c,i)=>{ c.visible = a>0; const v = clamp(a/.6), dir = i/4*Math.PI*2+.5;
+        c.position.set(Math.cos(dir)*.35*v, .14 + .5*4*v*(1-v), Math.sin(dir)*.3*v); c.rotation.set(v*6+i, v*3, v*5); }); }
+    if(j.gag==="squeak"){ o.scale.set(JS, JS*(a < .25 ? 1 - .35*Math.sin(a/.25*Math.PI) : 1), JS); }
+    if(j.gag==="toast"){ o.toast.forEach((t,i)=>{ const v = clamp((a-.15)/.5); t.position.y = .16 + .45*4*v*(1-v) + (v>=1 ? .0 : 0); t.rotation.z = v*(i?3:-3); t.position.x = (i?.05:-.05) + (i?1:-1)*.15*v; }); }
+    if(j.gag==="roll"){ const r = clamp(a/1.4); o.position.x = j.x - .55*ease(r); o.rotation.z = 4.2*ease(r); }
+  });
+  // the crate: falls, thuds, sits; at the reveal the lid blows off and the fake ears pop up
+  crate.visible = tn >= CRATE.rel;
+  if(crate.visible){
+    if(tn < CRATE.land){ const [x,y,z] = fallPos(CRATE, tn); crate.position.set(x,y,z); crate.rotation.set(tn*3, tn*2, tn*4); }
+    else { const a = tn - CRATE.land; crate.position.set(CRATE.x, 0, CRATE.z); crate.rotation.set(0, .5 + (tn>CRATE_OPEN-.6 && tn<CRATE_OPEN ? .06*Math.sin(tn*60) : 0), a<.3 ? .15*Math.sin(a*40)*(1-a/.3) : 0); }
+    const o = clamp((tn-CRATE_OPEN)/.6);
+    crate.lid.position.set(-.9*o, .53 + 1.6*4*o*(1-o)*.6 + (o>=1 ? -.5 : 0)*0, 0); crate.lid.rotation.z = o*4;
+    if(o>=1){ crate.lid.position.set(-.75, .03, .1); crate.lid.rotation.set(0,0,.1); }
+    crate.ears.visible = tn > CRATE_OPEN; const e = clamp((tn-CRATE_OPEN)/.5); crate.ears.position.y = .3 + .45*back(e); crate.ears.rotation.y = (1-e)*3;
+  }
+}
+// the eagle: a dark paper silhouette that sweeps over, with its shadow racing across the sand
+const ec = document.createElement("canvas"); ec.width = 640; ec.height = 300;
+{ const x = ec.getContext("2d"); x.setTransform(320,0,0,-320,320,150);
+  const p = new Path2D("M -.98 .02 C -.8 .1 -.55 .2 -.3 .16 C -.18 .14 -.1 .1 -.06 .06 L -.1 .22 L .02 .1 C .08 .12 .14 .12 .2 .1 C .24 .14 .3 .16 .34 .13 C .3 .1 .27 .08 .24 .06 C .45 .18 .7 .2 .98 .1 C .8 .02 .6 -.06 .4 -.04 C .3 -.03 .18 -.04 .12 -.08 L .06 -.3 L -.02 -.3 L -.03 -.08 C -.2 -.06 -.5 -.08 -.98 .02 Z");
+  x.lineWidth = .025; x.strokeStyle = "#ff3b2e"; x.lineJoin = "round"; x.stroke(p); x.fillStyle = "#3a2618"; x.fill(p);
+  x.fillStyle = "#f4ecd8"; x.beginPath(); x.ellipse(.29,.11,.045,.035,0,0,Math.PI*2); x.fill(); x.fillStyle = "#ffcf3a"; x.beginPath(); x.moveTo(.34,.13); x.lineTo(.4,.1); x.lineTo(.34,.09); x.fill(); }
+const et = new T.CanvasTexture(ec); et.encoding = T.sRGBEncoding;
+const eagle = new T.Mesh(new T.PlaneGeometry(2.4, 1.125), new T.MeshBasicMaterial({map:et, transparent:true, alphaTest:.3, side:T.DoubleSide, fog:false})); scene.add(eagle); eagle.visible = false;
+const eShadow = new T.Mesh(new T.CircleGeometry(.6,32), new T.MeshBasicMaterial({color:0x2a1608, transparent:true, opacity:.35, depthWrite:false})); eShadow.rotation.x = -Math.PI/2; eShadow.scale.set(1.8,.6,1); scene.add(eShadow); eShadow.visible = false;
+// the scorpion: a paper card that scuttles in; its stinger gets bitten off
+const scC = document.createElement("canvas"); scC.width = 512; scC.height = 384; const scX = scC.getContext("2d");
+const scT = new T.CanvasTexture(scC); scT.encoding = T.sRGBEncoding;
+function drawScorpion(stinger, legs){ const x = scX; x.setTransform(1,0,0,1,0,0); x.clearRect(0,0,512,384); x.setTransform(256,0,0,-256,256,360);   // x -1..1, y 0..1.4
+  const body = "#3d2414", lim = "#5a3420"; x.lineCap = "round"; x.lineJoin = "round";
+  const st = (pts, w, c) => { x.strokeStyle = "#fffaf0"; x.lineWidth = w + .03; x.beginPath(); x.moveTo(pts[0][0],pts[0][1]); pts.slice(1).forEach(p=>x.lineTo(p[0],p[1])); x.stroke(); x.strokeStyle = c; x.lineWidth = w; x.beginPath(); x.moveTo(pts[0][0],pts[0][1]); pts.slice(1).forEach(p=>x.lineTo(p[0],p[1])); x.stroke(); };
+  for(let k=0;k<4;k++){ const s = Math.sin(legs + k*1.4)*.04; st([[-.05 - k*.09, .14],[-.08 - k*.09 + s, .22],[-.14 - k*.09 + s, .02]], .03, lim); }
+  st([[.18,.12],[.38,.22],[.5,.2]], .045, lim); x.fillStyle = body; x.beginPath(); x.ellipse(.58,.22,.1,.06,.3,0,Math.PI*2); x.fill(); x.strokeStyle = "#fffaf0"; x.lineWidth = .02; x.stroke();
+  x.fillStyle = body; x.beginPath(); x.ellipse(0,.14,.24,.09,0,0,Math.PI*2); x.fill(); x.strokeStyle = "#fffaf0"; x.lineWidth = .025; x.stroke();
+  // the tail curls up over its back
+  const tail = [[-.22,.16],[-.38,.3],[-.42,.52],[-.32,.7],[-.14,.76],[-.02,.7]]; tail.forEach((p,k)=>{ if(k){ st([tail[k-1], p], .085 - k*.008, body); } });
+  if(stinger){ x.fillStyle = "#ff5a2a"; x.beginPath(); x.moveTo(-.04,.72); x.quadraticCurveTo(.06,.72,.07,.6); x.quadraticCurveTo(.02,.64,-.02,.66); x.closePath(); x.fill(); x.strokeStyle = "#1d1830"; x.lineWidth = .012; x.stroke(); }
+  x.fillStyle = "#ffd24a"; x.beginPath(); x.arc(.16,.18,.02,0,7); x.fill();
+  scT.needsUpdate = true; }
+const scorp = new T.Mesh(new T.PlaneGeometry(.8, .56), new T.MeshStandardMaterial({map:scT, transparent:true, alphaTest:.3, side:T.DoubleSide, roughness:1})); scorp.castShadow = true;
+scorp.customDepthMaterial = new T.MeshDepthMaterial({depthPacking:T.RGBADepthPacking, map:scT, alphaTest:.3});
+const scG = new T.Group(); scorp.position.y = .28 - .056; scG.add(scorp); scene.add(scG);
+const stingBit = new T.Mesh(new T.ConeGeometry(.04,.12,10), M("#ff5a2a",.6)); stingBit.visible = false; scene.add(stingBit);
+
+// ── timeline ──────────────────────────────────────────────────────
+const LINES = [
+  [0.00,1.30,"What if a little Dachshund"],
+  [1.30,2.90,"got dropped in the Kalahari Desert?"],
+  [3.30,5.15,"Its legs are so short,"],
+  [5.45,7.30,"it can't see danger coming."],
+  [7.85,10.66,"So it stands up on its back legs,"],
+  [10.96,13.77,"and leans on its tail like a tripod."],
+  [14.32,16.17,"But the sun is blinding."],
+  [16.72,19.21,"So dark patches grow around its eyes,"],
+  [19.51,20.72,"like built-in sunglasses."],
+  [21.27,23.12,"But there's an eagle overhead."],
+  [23.67,26.16,"So its claws grow long and curved,"],
+  [26.46,27.97,"like little shovels…"],
+  [28.27,30.12,"and it's underground in seconds."],
+  [30.67,33.48,"But the only food around here is scorpions."],
+  [34.03,36.50,"So it shrugs off the venom…"],
+  [36.80,38.97,"and bites the stinger off first."],
+  [39.52,41.35,"And just like that…"],
+  [41.65,42.86,"your Dachshund became"],
+  [43.16,44.05,"a MEERKAT."],
+];
+const K = i => LINES[i][0], E = i => LINES[i][1];
+const TOTAL = E(LINES.length-1) + 1.4;
+const HOT = /^(dachshund|kalahari|desert\?|short,|danger|stands|tail|tripod\.|sun|blinding\.|dark|patches|sunglasses\.|eagle|overhead\.|claws|curved,|shovels…|underground|seconds\.|scorpions\.|venom…|stinger|meerkat\.)$/i;
+const WORDS = []; LINES.forEach(([a,b,txt],li)=>{ const ws = txt.split(" "); const tot = ws.reduce((s,w)=>s+w.length+3,0); let acc = a;
+  ws.forEach(w=>{ const d = (b-a)*(w.length+3)/tot; WORDS.push({t:acc, e:acc+d, w, li}); acc += d; }); });
+const wt = (li, w) => { const x = WORDS.find(q=>q.li===li && q.w.toLowerCase().replace(/[^a-z0-9]/g,"").startsWith(w)); return x ? x.t : K(li); };
+const DIG = K(12) - .1, POP = K(13) + .1;          // dives into the burrow / pops back out
+const SC_IN = K(13) + .3, STING = K(14) + .25, CHOMP = K(15) + .7;
+
+const cams = portrait ? {
+  wide:[.1,.95,3.7, .08,.62,0], paws:[.3,.55,2.7, .1,.42,0], grass:[.05,.42,3.2, .1,.4,0], tall:[.2,1.2,3.9, .05,.82,0], head:[.55,1.3,2.9, .2,1.05,0],
+  sky:[.1,.5,4.6, .2,1.35,0], dig:[.55,1.05,4.6, .65,.55,0], scorp:[1.0,.85,3.6, .9,.6,0], end:[.75,1.15,4.4, .6,.82,0]
+} : {
+  wide:[.1,.95,3.9, .08,.6,0], paws:[.3,.55,2.9, .1,.4,0], grass:[.05,.42,3.4, .1,.4,0], tall:[.2,1.15,4.0, .05,.78,0], head:[.55,1.25,3.2, .2,1.0,0],
+  sky:[.1,.5,4.8, .2,1.3,0], dig:[.55,1.05,4.8, .65,.55,0], scorp:[1.0,.85,3.8, .9,.6,0], end:[.75,1.1,4.6, .6,.8,0]
+};
+const CAMK = [[0,"wide"],[3.4,"wide"],[K(2)+.4,"grass"],[K(4)+.2,"grass"],[K(4)+1.0,"tall"],[K(6)-.2,"tall"],[K(6)+.3,"head"],[E(8)-.2,"head"],[K(9)-.1,"sky"],[K(10)+.4,"sky"],
+  [K(10)+1.0,"head"],[K(12)-.4,"head"],[K(12)+.2,"dig"],[K(13)+.6,"dig"],[K(13)+1.2,"scorp"],[K(16)-.3,"scorp"],[K(16)+.4,"end"],[TOTAL,"end"]];
+function camAt(t){ let a = CAMK[0], b = CAMK[0]; for(let k=0;k<CAMK.length;k++){ if(CAMK[k][0]<=t){ a = CAMK[k]; b = CAMK[k+1]||a; } }
+  const span = b[0]-a[0], u = span>0 ? ease(clamp((t-a[0])/Math.min(span,.7))) : 0; const A = cams[a[1]], B = cams[b[1]];
+  const v = A.map((x,i)=>lerp(x,B[i],u)); const dr = Math.sin(t*.35)*.06;
+  camera.position.set(v[0]+dr, v[1], v[2]); camera.fov = 40; camera.updateProjectionMatrix(); camera.lookAt(v[3]+dr*.5, v[4], v[5]); }
+const scr = new T.Vector3();
+function toScreen(x,y,z){ scr.set(x,y,z).project(camera); return [(scr.x*.5+.5)*100, (-scr.y*.5+.5)*100]; }
+function dogPt(x,y){ const v = new T.Vector3(x - (BX[0]+BX[2])/2, y - (BX[1]+BX[3])/2, 0); card.updateMatrixWorld(true); card.localToWorld(v); return toScreen(v.x,v.y,v.z); }
+CRATE_OPEN = K(16)+.6; const PILOT = K(16)+.1;
+function captions(t){
+  const cur = WORDS.findIndex(w=>t>=w.t && t<w.e+ (w===WORDS[WORDS.length-1]?1.2:0));
+  let k = cur; if(k<0){ // between words: keep the line that just finished for a moment
+    for(let j=WORDS.length-1;j>=0;j--) if(WORDS[j].e<=t && t-WORDS[j].e<.35){ k = j; break; } }
+  if(k<0) return "";
+  const li = WORDS[k].li, ws = WORDS.filter(w=>w.li===li);
+  const longest = Math.max(...ws.map(w=>w.w.length)), fit = Math.min(1, 12/longest);
+  let h = '<div class="capbox" style="top:'+(portrait?69:73)+'%;font-size:'+((portrait?2.4:1.95)*fit*(ws.length > 6 ? .9 : 1)).toFixed(3)+'em">';
+  ws.forEach(w=>{ const on = t>=w.t, now = w===WORDS[k] && t<w.e+.05, pop = now ? 1+.12*Math.sin(clamp((t-w.t)/.18)*Math.PI) : 1;
+    const c = now ? "#ffd84a" : (HOT.test(w.w) && on ? "#7fe8ff" : "#fff");
+    h += '<span class="w" style="color:'+c+';opacity:'+(on?1:.0)+';transform:scale('+pop.toFixed(3)+')">'+w.w+'</span>'; });
+  return h + '</div>';
+}
+// a status label that pops in and out: kind "bad" or "good"
+function hud(t, a, b, text, kind, top, size){
+  if(t<a || t>b) return ""; const i = clamp((t-a)/.25), o = clamp((b-t)/.2), s = back(i)*o;
+  return '<div class="hud '+kind+'" style="top:'+top+'%;font-size:'+(size||1.5)+'em;transform:translateX(-50%) scale('+s.toFixed(3)+') rotate('+(kind==="good"?-2:2)+'deg);opacity:'+o.toFixed(2)+'">'+text+'</div>';
+}
+const svgThermo = c => '<svg viewBox="0 0 20 40" style="height:1.1em"><rect x="7" y="2" width="6" height="26" rx="3" fill="#fff" stroke="#1d1830" stroke-width="2"/><circle cx="10" cy="31" r="7" fill="'+c+'" stroke="#1d1830" stroke-width="2"/><rect x="8.5" y="10" width="3" height="20" fill="'+c+'"/></svg>';
+const svgDrop = c => '<svg viewBox="0 0 20 26" style="height:1em"><path d="M10 1 C6 9 2 13 2 17 A8 8 0 0 0 18 17 C18 13 14 9 10 1 Z" fill="'+c+'" stroke="#1d1830" stroke-width="2"/></svg>';
+function marker(xy, html, size, extra){ return '<div class="mk" style="left:'+xy[0].toFixed(2)+'%;top:'+xy[1].toFixed(2)+'%;font-size:'+(size||1)+'em;'+(extra||'')+'">'+html+'</div>'; }
+function xMark(xy, s){ return marker(xy,'<svg viewBox="0 0 40 40" style="width:2.1em;transform:scale('+s.toFixed(3)+')"><circle cx="20" cy="20" r="17" fill="#ff3b2e" stroke="#fff" stroke-width="4"/><path d="M13 13 L27 27 M27 13 L13 27" stroke="#fff" stroke-width="5" stroke-linecap="round"/></svg>'); }
+function sparkles(xy, u, n, c, spread){
+  if(u<=0 || u>=1) return ""; let h = "";
+  for(let k=0;k<n;k++){ const a = k/n*Math.PI*2 + k*.7, r = (spread||9)*ease(u)*(0.6+((k*7)%5)/10), s = Math.sin(u*Math.PI);
+    h += marker([xy[0]+Math.cos(a)*r*(H/W>1?1:H/W), xy[1]+Math.sin(a)*r*(W/H<1?W/H:1)], '<svg viewBox="0 0 20 20" style="width:1.3em;transform:scale('+s.toFixed(3)+') rotate('+(u*180+k*40)+'deg)"><path d="M10 0 L12.5 7.5 L20 10 L12.5 12.5 L10 20 L7.5 12.5 L0 10 L7.5 7.5 Z" fill="'+(c||"#fff3a0")+'" stroke="#1d1830" stroke-width="1"/></svg>'); }
+  return h; }
+function swirls(xy, a, t, r){ if(a<=0) return ""; let h = "";
+  for(let k=0;k<5;k++){ const ang = k*1.26 + t*1.8, rr = (r||13)*(1+.15*Math.sin(t*3+k));
+    h += marker([xy[0]+Math.cos(ang)*rr*(portrait?1:.6), xy[1]+Math.sin(ang)*rr*(portrait?.56:.6)], '<svg viewBox="0 0 40 40" style="width:2.2em;opacity:'+a.toFixed(2)+';transform:rotate('+(t*200+k*70)+'deg)"><path d="M20 6 C30 6 34 16 28 22 C23 27 15 24 16 18 C17 14 22 14 23 17" fill="none" stroke="#ff3b2e" stroke-width="4" stroke-linecap="round"/></svg>'); }
+  return h; }
+function airflow(xy, a, t){ if(a<=0) return ""; let h = "";
+  for(let k=0;k<4;k++){ const ph = (t*1.2 + k/4)%1, dx = -2 - ph*9 + k*1.5, dy = -3 - ph*12 - k*1.5;
+    h += marker([xy[0]+dx, xy[1]+dy], '<svg viewBox="0 0 60 20" style="width:3em;opacity:'+(a*Math.sin(ph*Math.PI)).toFixed(2)+';transform:rotate(-60deg)"><path d="M2 10 C12 2 20 18 30 10 C40 2 48 18 58 10" fill="none" stroke="#34d8ec" stroke-width="5" stroke-linecap="round"/></svg>'); }
+  return h; }
+function reticle(xy, a, t){ if(a<=0) return ""; const s = 1 + .5*(1-clamp(a*1.3));
+  return marker(xy,'<svg viewBox="0 0 100 100" style="width:9em;opacity:'+a.toFixed(2)+';transform:scale('+s.toFixed(3)+') rotate('+(t*40)+'deg)"><circle cx="50" cy="50" r="40" fill="none" stroke="#ff3b2e" stroke-width="5" stroke-dasharray="20 9"/><circle cx="50" cy="50" r="5" fill="#ff3b2e"/><path d="M50 2 V22 M50 78 V98 M2 50 H22 M78 50 H98" stroke="#ff3b2e" stroke-width="5"/></svg>'); }
+const pop = (txt, c, sz) => '<span style="font-family:Fredoka;font-weight:700;font-size:'+(sz||2.0)+'em;color:'+(c||'#ffd24a')+';-webkit-text-stroke:.07em #1d1830;paint-order:stroke fill;white-space:nowrap">'+txt+'</span>';
+const popAt = (t, ts, xy, txt, c, sz, dur, rot) => { const a = t - ts, d = dur||.6; if(a < 0 || a > d) return ""; return marker(xy, pop(txt, c, sz), 1, 'transform:translate(-50%,-50%) rotate('+(rot||-6)+'deg) scale('+back(clamp(a/.18)).toFixed(3)+');opacity:'+clamp((d-a)/.15).toFixed(2)); };
+
+// ── the frame ─────────────────────────────────────────────────────
+function renderAt(tn){
+  const t = tn;
+  Object.assign(D, {fox: .3*ramp(t,K(4)+.4,K(4)+1.4) + .3*ramp(t,K(7)+.3,K(7)+1.3) + .4*ramp(t,K(16)+.1,K(16)+1.3), up:0, mask:ramp(t,K(7)+.3,K(7)+1.4), claws:ramp(t,K(10)+.3,K(10)+1.3),
+    burn:0, walk:t*9, walkAmt:0, dig:0, splay:0, pant:0, blink:((t*1000|0)%3700 < 120) ? 1 : 0, squint:0, chomp:0, lean:0});
+  let dx = 0, dy = 0, tilt = 0, sq = 1, sink = 0, face = 1;
+  // can't see over the grass: looks left and right
+  if(t > K(2)+.4 && t < K(4)+.2){ face = Math.sin((t-K(2))*2.4) > 0 ? 1 : -1; dy = .05*Math.abs(Math.sin(t*7)); }
+  // stands up on its back legs, leaning on its tail
+  D.up = ramp(t, K(4)+.3, K(4)+1.1)*(1 - ramp(t, DIG-.5, DIG-.1)) + ramp(t, POP, POP+.5);
+  if(t > K(4)+.3 && t < K(4)+1.1) dy += .12*Math.sin(clamp((t-K(4)-.3)/.8)*Math.PI);
+  // the sun is blinding
+  D.squint = (t > K(6)+.2 && t < K(7)+.9) ? 1 : 0;
+  // the eagle: looks up, then claws, then dives into the burrow
+  if(t > DIG && t < POP){ const u = clamp((t-DIG)/.9); dx = .55*ease(u); dy = .8*4*u*(1-u); tilt = -1.15*ease(clamp((u-.2)/.8)); D.splay = .6*Math.sin(u*Math.PI); D.dig = u < .3 ? 1 : 0; }
+  if(t >= DIG + .9) { dx = .55; tilt = -1.15; }
+  sink = t >= DIG + .75 ? ramp(t, DIG+.75, DIG+1.3)*.75 : 0;
+  if(t >= POP){ const u = clamp((t-POP)/.45); sink = .75*(1-back(u)); tilt = 0; dx = .55; }
+  if(t > K(10)+.3 && t < DIG) { D.dig = .6; D.walkAmt = 0; D.walk = t*14; }
+  // the scorpion: it stings, he shrugs it off, then leans down and bites the stinger off
+  if(t > STING && t < STING + 1.4){ sq = 1 + .04*Math.sin((t-STING)*16)*clamp(1-(t-STING)/1.4); }
+  D.lean = ramp(t, CHOMP-.45, CHOMP-.1)*(1 - ramp(t, CHOMP+.5, CHOMP+.9)); D.chomp = (t > CHOMP-.2 && t < CHOMP+.35) ? clamp(1 - Math.abs(t-CHOMP)/.2) : 0;
+  if(t > K(16)+.1){ D.pant = .5*clamp((t-K(16)-.6)/.3); }
+  // intro: it falls in filling the frame, slams into the hot sand and hops off it
+  const INTRO = tn < 3.0, SLAM = 1.45, DROP = .75;
+  if(INTRO){ D.burn = clamp((tn-SLAM-.05)/.15); D.splay = 0; D.walkAmt = 0; sq = 1; tilt = 0; dy = 0;
+    if(tn < SLAM){ const u = clamp((tn-DROP)/(SLAM-DROP)); dy = 4.1*(1-u*u); D.splay = 1; tilt = Math.sin(tn*9)*.5*(1-u) + .2; }
+    else if(tn < SLAM+.2){ sq = 1 - .28*Math.sin((tn-SLAM)/.2*Math.PI); }
+    else if(tn < SLAM+.8){ const u = (tn-SLAM-.2)/.6; dy = .6*4*u*(1-u); D.splay = .8*Math.sin(u*Math.PI); D.pant = .9; }
+    else { dy = .07*Math.abs(Math.sin((tn-SLAM-.8)*9)); D.walkAmt = .8; D.walk = tn*18; D.pant = .5; } }
+  else if(t < K(2)+.4){ D.burn = clamp(1 - (t-3.0)/.6); dy = .07*Math.abs(Math.sin((t-3)*9))*D.burn; }
+  drawDog();
+  dog.position.set(dx, dy - sink, 0);
+  JUNK.forEach(j=>{ const a2 = tn - j.land; if(a2 > 0 && a2 < .22) sq = Math.min(sq, 1 - .12*Math.sin(a2/.22*Math.PI)); });
+  { const a2 = tn - CRATE.land; if(a2 > 0 && a2 < .22) sq = Math.min(sq, 1 - .12*Math.sin(a2/.22*Math.PI)); }
+  dogTilt.rotation.z = tilt; dogTilt.scale.set((1/sq*.98+.02)*face, sq, 1);
+  camAt(t);
+  // the camera follows the dog over to the burrow
+  if(dx > 0 && !INTRO){ camera.position.x += dx*.0; }
+  dog.visible = !(INTRO && tn < DROP);
+  cargo.visible = INTRO && tn < 1.6;
+  if(cargo.visible){ cargo.scale.setScalar(1); cargo.position.set(-4.6 + 6.1*tn, 4.6 + .08*Math.sin(tn*3), -.2); cargo.rotation.set(0,0,.03*Math.sin(tn*2)); cargo.props.forEach(p=>p.rotation.x = tn*60);
+    cargo.hatch.rotation.z = -1.2*ramp(tn,.5,.7); cargo.hatch.position.y = -.32 - .05*ramp(tn,.5,.7); }
+  if(INTRO){ const k = clamp((tn-SLAM)/.6), sh = (tn>SLAM && tn<SLAM+.65) ? .07*(1-k) : 0;
+    const cz = portrait ? 3.6 : 3.4, pull = ease(clamp((tn-SLAM-.9)/1.5));
+    const f = ease(clamp((tn-DROP+.1)/(SLAM-DROP+.1))), dyNow = dog.position.y;
+    const ly = tn < DROP ? 3.2 : Math.max(.52, lerp(3.2, dyNow + .45, Math.min(1, f*1.6)));
+    camera.position.set(lerp(.6, .25, f) + sh*Math.sin(tn*70), lerp(1.6, .72, f) + sh*Math.sin(tn*53) + .1*pull, lerp(portrait?9.5:8.2, cz, f) + .5*pull);
+    camera.lookAt(lerp(-.4, .1, f), tn < SLAM ? ly : .52 + .05*pull, 0); camera.updateMatrixWorld(true); }
+  dogYaw.rotation.y = Math.atan2(camera.position.x - dog.position.x, camera.position.z - dog.position.z);
+  // burrow + flying sand
+  const dug = ramp(t, DIG+.7, DIG+1.05); hole.visible = dug>0; hole.scale.set(dug,.55*dug,1); mound.visible = dug>0; mound.scale.set(dug,.5*dug,.7*dug);
+  grains.forEach((m,k)=>{ const per = .55, ph = ((t-DIG-.7)/per + k/grains.length*3)%1, on = t>DIG+.7 && t<DIG+1.9;
+    m.visible = on; if(!on) return; const sp = .8 + (k%7)/7; m.position.set(1.15 + Math.cos(k*2.4)*ph*.9*sp, .05 + ph*1.6*sp*(1-ph)*1.6, .1 + Math.sin(k*3.3)*.5*ph); });
+  puffs.forEach((m,k)=>{ const u = clamp((tn-SLAM)/.7), on = INTRO && u>0 && u<1, a = k/puffs.length*Math.PI*2;
+    m.visible = on; if(!on) return; m.position.set(Math.cos(a)*(.25+.6*u), .08+.05*u, Math.sin(a)*(.15+.35*u)); m.scale.setScalar(.6+1.2*u); m.material.opacity = .8*(1-u); });
+  // the eagle sweeps over, circles back over the empty burrow, and gives up
+  const p1 = clamp((t-K(9)+.15)/(E(9)+.9-K(9)+.15)), p2 = clamp((t-K(12)-.2)/(POP+.7-K(12)-.2)), on1 = p1>0&&p1<1, on2 = p2>0&&p2<1;
+  eagle.visible = eShadow.visible = on1 || on2;
+  if(eagle.visible){ const eA = on1 ? p1 : p2, dir = on1 ? 1 : -1, ex = dir*lerp(3.6, -3.6, eA), ey = on1 ? lerp(2.3, 1.7, eA) + .2*Math.sin(eA*6) : 1.5 - .5*Math.sin(eA*Math.PI), ez = .2;
+    eagle.position.set(ex, ey, ez); eagle.lookAt(camera.position); eagle.scale.set(-dir*.8, .8*(1 + .12*Math.sin(t*9)), 1); eShadow.position.set(ex + .4, .012, ez + .5); }
+  // the scorpion scuttles in from the right
+  const sIn = ramp(t, SC_IN, SC_IN + 1.1); scG.visible = t > SC_IN; drawScorpion(t < CHOMP, t*14*(t < SC_IN+1.1 ? 1 : .15));
+  if(scG.visible){ scG.position.set(lerp(3.2, 1.42, sIn), 0, .35); scG.rotation.y = Math.atan2(camera.position.x-scG.position.x, camera.position.z-scG.position.z); scorp.scale.x = -1;
+    scorp.rotation.z = (t > STING && t < STING+.35) ? .25*Math.sin((t-STING)/.35*Math.PI) : 0; if(t > CHOMP + 1.2){ scG.position.x += 2.8*ease(clamp((t-CHOMP-1.2)/1.2)); scorp.scale.x = 1; } }
+  { const a = t - CHOMP; stingBit.visible = a > 0 && a < 1.0; if(stingBit.visible){ stingBit.position.set(1.3 - a*1.4, .55 + 1.6*a - 2.6*a*a, .4); stingBit.rotation.set(a*9, 0, a*12); } }
+  updateCrash(tn);
+  updateExtras(tn);
+  if(tn >= 1.6 && tn < 3.0) cargo.visible = false;
+  renderer.render(scene, camera);
+
+  // ── overlay ──
+  const P = portrait, HT = P ? 13 : 7.5;
+  let h = "";
+  h += hud(tn<SLAM ? -1 : Math.min(1.0+(tn-SLAM), 3.0), 1.0, K(2)+.2, svgThermo("#ff4b3e")+' SAND: '+Math.round(lerp(80,150,clamp((t-1.0)/1.2)))+'°F', "bad", HT, 1.6);
+  h += hud(t, K(2)+.4, K(4)-.1, '⚠ CAN\'T SEE OVER THE GRASS', "bad", HT, 1.25);
+  if(t > K(4)+.9 && t < K(6)){ const s = back(clamp((t-K(4)-.9)/.3)); h += hud(t, K(4)+.9, K(6)-.1, '✓ LOOKOUT MODE', "good", HT, 1.6);
+    if(t > wt(5,"tripod") - .3){ const tp = dogPt(DP.tail[0], DP.tail[1] + .02); h += marker([tp[0] - (P?4:3), tp[1] + (P?4:6)], '<span class="hud good" style="position:static;font-size:.95em">TAIL = TRIPOD</span>', 1, 'transform:translate(-50%,-50%) rotate(-4deg) scale('+back(clamp((t-wt(5,"tripod")+.3)/.3)).toFixed(3)+')'); } }
+  if(t > K(6) && t < K(7)+1.0){ const o = clamp((t-K(6))/.3)*clamp((K(7)+1.0-t)/.3); h += '<div style="position:absolute;inset:0;background:radial-gradient(circle at 12% 6%, rgba(255,250,210,'+(.75*o).toFixed(2)+') 0%, rgba(255,240,180,'+(.35*o).toFixed(2)+') 30%, rgba(255,240,180,0) 65%)"></div>';
+    h += hud(t, K(6)+.2, K(7)+.2, '⚠ BLINDING GLARE', "bad", HT, 1.5); }
+  h += sparkles(dogPt(DP.head[0] + .05, DP.head[1] + .03), clamp((t-K(7)-.4)/1.0), 10, "#fff3a0", 9);
+  h += hud(t, K(8)-.1, E(8)+.4, '😎 BUILT-IN SUNGLASSES', "good", HT, 1.5);
+  if(t > K(9)-.1 && t < DIG){ h += hud(t, K(9)-.1, K(10)+.2, '⚠ EAGLE!', "bad", HT, 1.8); h += reticle(dogPt(0,.6), clamp((t-K(9)+.1)/.35)*clamp((K(10)+.3-t)/.3), t); }
+  if(t > K(10)+.6 && t < DIG+.3){ const pp = dogPt(DP.paw[0] + .06, DP.paw[1]); h += marker([pp[0] + (P?10:7), pp[1] + (P?5:7)], '<span class="hud good" style="position:static;font-size:.95em">SHOVEL CLAWS</span>', 1, 'transform:translate(-50%,-50%) rotate(-3deg) scale('+back(clamp((t-K(10)-.6)/.3)).toFixed(3)+')'); }
+  h += hud(t, DIG+1.0, POP-.1, '✓ GONE IN SECONDS', "good", HT, 1.6);
+  if(t > DIG+1.4 && t < POP){ h += marker(toScreen(-.6, 1.7, -.6), '<div style="background:#fffaf0;border:.11em solid #1d1830;border-radius:1em;padding:.15em .6em;font-family:Fredoka;font-weight:700;font-size:1.2em;white-space:nowrap;box-shadow:.1em .1em 0 #1d1830">huh??</div>', 1, 'transform:translate(-50%,-50%) scale('+back(clamp((t-DIG-1.4)/.25)).toFixed(3)+')'); }
+  h += hud(t, SC_IN + .3, STING - .05, '⚠ DINNER: SCORPION', "bad", HT, 1.4);
+  h += popAt(t, STING + .1, toScreen(1.15, 1.0, .35), "STING!", "#ff4b3e", 1.6, .7, 8);
+  h += hud(t, STING + .5, CHOMP - .3, '🛡 VENOM-PROOF', "good", HT, 1.6);
+  h += popAt(t, CHOMP, toScreen(1.25, .9, .35), "CHOMP!", "#ffd24a", 2.0, .8, -8);
+  h += hud(t, CHOMP + .3, K(16)-.1, '✓ STINGER: GONE', "good", HT, 1.5);
+  h += sparkles(dogPt(.1,.9), clamp((t-K(16)-.2)/1.1), 14, "#fff3a0", 18);
+  if(t > K(18)-.2){ const s = back(clamp((t-K(18)+.2)/.35)); h += '<div style="position:absolute;left:50%;top:'+(P?HT:5)+'%;transform:translateX(-50%) scale('+s.toFixed(3)+') rotate(-3deg);text-align:center">'+
+    '<div class="stamp" style="font-size:'+(P?2.6:2.0)+'em">MEERKAT</div><div style="font-family:Caveat,cursive;font-size:'+(P?1.7:1.3)+'em;color:#1d1830;margin-top:.15em">a real animal of the Kalahari</div></div>'; }
+  if(INTRO && D.burn>0){ [[-.3,.02],[.25,.02]].forEach(([px,py],j)=>{ const b = dogPt(px,py);
+    for(let k=0;k<3;k++){ const ph = (tn*1.4 + k/3 + j*.17)%1; h += marker([b[0]+(k-1)*2.2, b[1]-2-ph*9], '<svg viewBox="0 0 20 60" style="width:1.2em;opacity:'+(Math.sin(ph*Math.PI)*.9).toFixed(2)+'"><path d="M10 58 C2 48 18 38 10 28 C2 18 18 10 10 2" fill="none" stroke="#ffffff" stroke-width="4" stroke-linecap="round"/></svg>'); } }); }
+  const DONE = K(16)+.2;
+  if(tn > SLAM+.05){ const left = Math.max(0, Math.ceil(20 - (tn-SLAM-.05)*20/(DONE-SLAM-.05))), done = tn >= DONE, low = left <= 5 && !done;
+    h += '<div style="position:absolute;left:50%;top:'+(portrait?5.5:2)+'%;transform:translateX(-50%) scale('+(done ? back(clamp((tn-DONE)/.3)) : 1).toFixed(3)+');font-family:Fredoka;font-weight:700;font-size:'+(portrait?1.25:1.0)+'em;white-space:nowrap;'+
+      'background:'+(done?'#34d8ec':'#1d1830')+';color:'+(done?'#10283a':(low && Math.floor(tn*4)%2 ? '#ff4b3e' : '#fff'))+';border:.11em solid #fff;border-radius:999px;padding:.12em .7em;box-shadow:.1em .1em 0 rgba(0,0,0,.35)">'+
+      (done ? '✓ SURVIVED' : '⏱ SURVIVAL TIMER 0:'+String(left).padStart(2,'0'))+'</div>'; }
+  if(tn > 6.85 && tn < CRASH_T){ const pp = toScreen(cargo.position.x, cargo.position.y - .7, cargo.position.z); if(pp[0]>3 && pp[0]<97 && pp[1]>3) h += marker(pp, '<span class="hud bad" style="position:static;font-size:.9em">MAYDAY!</span>', 1, 'transform:translate(-50%,-50%) rotate('+(4*Math.sin(tn*14)).toFixed(1)+'deg) scale('+back(clamp((tn-6.95)/.3)).toFixed(3)+')'); }
+  if(tn > CRASH_T && tn < CRASH_T + .9){ const bp = toScreen(CRASH.x, CRASH.y + 2.2, CRASH.z); h += marker(bp, '<span style="font-family:Fredoka;font-weight:700;font-size:2.4em;color:#ffd24a;-webkit-text-stroke:.07em #1d1830;paint-order:stroke fill">BOOM!</span>', 1, 'transform:translate(-50%,-50%) rotate(-8deg) scale('+back(clamp((tn-CRASH_T)/.25)).toFixed(3)+')'); }
+  { const bonks = JUNK.map(j=>[j.land, j]).concat([[CRATE.land, CRATE]]); bonks.forEach(([tl, j],k)=>{ const a2 = tn - tl; if(a2 > 0 && a2 < .55){ const p = toScreen(j.x, .85, j.z);
+      h += marker(p, '<span style="font-family:Fredoka;font-weight:700;font-size:2.0em;color:#ffd24a;-webkit-text-stroke:.07em #1d1830;paint-order:stroke fill">'+(['BONK!','BOING!','DING!','THUD!','THUD!'][k])+'</span>', 1, 'transform:translate(-50%,-50%) rotate('+(k%2?8:-8)+'deg) scale('+back(clamp(a2/.18)).toFixed(3)+');opacity:'+clamp((.55-a2)/.15).toFixed(2)); } }); }
+  if(tn > CRATE_OPEN){ const p = toScreen(CRATE.x, 1.7, CRATE.z); const s3 = back(clamp((tn-CRATE_OPEN-.3)/.3)); if(s3>0) h += marker(p, '<span class="hud good" style="position:static;font-size:1.05em">DESERT STARTER KIT</span>', 1, 'transform:translate(-50%,-50%) rotate(-4deg) scale('+s3.toFixed(3)+')');
+    h += sparkles(toScreen(CRATE.x, .7, CRATE.z), clamp((tn-CRATE_OPEN)/.9), 10, "#fff3a0", 8); }
+  h += captions(tn);
+  ov.innerHTML = h;
+}
+window.TOTAL = TOTAL; window.renderAt = renderAt;
+window.ready = Promise.all([document.fonts.load("700 60px Fredoka"), document.fonts.load("700 60px Caveat"), document.fonts.load("900 40px Nunito")]).then(()=>{ renderAt(0); });
+</script>
+</body></html>
