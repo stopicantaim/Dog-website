@@ -1,0 +1,638 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@700;800;900&family=Caveat:wght@700&display=swap">
+<style>
+html,body{margin:0;background:#fff7ea;overflow:hidden}
+#stage{position:relative;overflow:hidden}
+canvas{display:block}
+.ov{position:absolute;inset:0;pointer-events:none;font-family:'Nunito',sans-serif;color:#2b2340}
+.capbox{position:absolute;left:50%;transform:translateX(-50%);width:92%;text-align:center;line-height:1.08}
+.w{display:inline-block;font-family:'Nunito',sans-serif;font-weight:900;color:#fff;-webkit-text-stroke:.09em #1d1830;paint-order:stroke fill;
+  text-shadow:.06em .07em 0 #1d1830;margin:0 .2em;text-transform:uppercase;letter-spacing:.01em}
+.hud{position:absolute;left:50%;display:inline-flex;align-items:center;gap:.35em;white-space:nowrap;font-family:'Fredoka',sans-serif;font-weight:700;
+  border:.11em solid #1d1830;border-radius:.45em;padding:.14em .6em;box-shadow:.12em .12em 0 #1d1830}
+.bad{background:#ff4b3e;color:#fff}
+.good{background:#34d8ec;color:#10283a}
+.mk{position:absolute;transform:translate(-50%,-50%);font-family:'Fredoka',sans-serif;font-weight:700;text-align:center}
+.brand{position:absolute;display:flex;align-items:center;gap:.35em;font-family:'Fredoka',sans-serif;font-weight:700;
+  background:rgba(255,247,234,.94);border:.1em solid #2b2340;border-radius:999px;padding:.18em .7em .18em .25em}
+.brand img{height:1.6em}
+.end{position:absolute;inset:0;background:#fff7ea;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:.45em}
+.end h1{font-family:'Fredoka',sans-serif;font-weight:700;margin:0;line-height:1.02}
+.end .cta{background:#ff6b4a;color:#fff;border:.12em solid #2b2340;border-radius:999px;padding:.3em 1em;font-family:'Fredoka',sans-serif;font-weight:700;box-shadow:.12em .12em 0 #2b2340}
+.end .hand{font-family:'Caveat',cursive;color:#ff6b4a}
+.stamp{display:inline-block;font-family:Fredoka,sans-serif;font-weight:700;letter-spacing:.06em;color:#fff;background:#ff8a3d;border:.12em solid #1d1830;border-radius:.3em;padding:.08em .5em;box-shadow:.12em .12em 0 #1d1830}
+</style>
+</head><body>
+<div id="stage"><div class="ov" id="ov"></div></div>
+
+<script src="../../js/three.min.js"></script>
+<script>
+"use strict";
+// ── "The beaver who went concrete" — a paper beaver gets dumped, then builds a real concrete dam ──
+const T = THREE, Q = new URLSearchParams(location.search);
+const W = +Q.get("w")||1080, H = +Q.get("h")||1920, U = Math.min(W,H)/1080, portrait = H > W;
+const stage = document.getElementById("stage"); stage.style.width=W+"px"; stage.style.height=H+"px";
+const ov = document.getElementById("ov"); ov.style.fontSize = (40*U)+"px";
+const col = h => new T.Color(h).convertSRGBToLinear();
+const renderer = new T.WebGLRenderer({antialias:true, preserveDrawingBuffer:true});
+renderer.setPixelRatio(1); renderer.setSize(W,H); renderer.outputEncoding = T.sRGBEncoding;
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = T.PCFSoftShadowMap;
+stage.insertBefore(renderer.domElement, ov);
+const scene = new T.Scene();
+const camera = new T.PerspectiveCamera(40, W/H, .05, 500);
+scene.add(new T.HemisphereLight(0xf2f7ff, 0x5f8a45, .72));
+const sun = new T.DirectionalLight(0xfff0d6, 1.0); sun.castShadow = true;
+sun.shadow.mapSize.set(2048,2048); Object.assign(sun.shadow.camera,{left:-16,right:16,top:16,bottom:-16,far:90}); sun.shadow.radius = 3; sun.shadow.bias = -.0008;
+scene.add(sun); scene.add(sun.target);
+const M = (c,r=.9,o={}) => new T.MeshStandardMaterial(Object.assign({color:col(c), roughness:r}, o));
+const lerp = (a,b,t)=>a+(b-a)*t, clamp = (x,a=0,b=1)=>Math.max(a,Math.min(b,x));
+const ease = t => t<.5 ? 4*t*t*t : 1-Math.pow(-2*t+2,3)/2;
+const ramp = (t,a,b) => ease(clamp((t-a)/(b-a)));
+const back = t => { const c=1.7; return 1 + (c+1)*Math.pow(t-1,3) + c*Math.pow(t-1,2); };
+let seed = 11; const rnd = () => { seed = (seed*16807)%2147483647; return seed/2147483647; };
+const mk = (geo, mat, x=0, y=0, z=0) => { const m = new T.Mesh(geo, mat); m.position.set(x,y,z); m.castShadow = m.receiveShadow = true; scene.add(m); return m; };
+function canvasTex(w, h, fn, rx=1, ry=1){ const c = document.createElement("canvas"); c.width = w; c.height = h; fn(c.getContext("2d"), w, h);
+  const tx = new T.CanvasTexture(c); tx.encoding = T.sRGBEncoding; tx.wrapS = tx.wrapT = T.RepeatWrapping; tx.repeat.set(rx, ry); tx.anisotropy = 8; return tx; }
+// ── timeline: timed to the Roger voiceover with silencedetect ──
+const LINES = [
+  [0.0,3.08,"This squirrel saved four hundred acorns for the winter."],
+  [3.61,6.50,"Then a blue jay stole every single one…"],
+  [7.03,7.96,"and left a comment."],
+  [8.32,9.25,"\"Skill issue.\""],
+  [9.74,12.85,"So our squirrel did what any reasonable squirrel would do…"],
+  [13.43,14.68,"he built a bank vault."],
+  [15.27,16.84,"Here's how real vaults are built."],
+  [17.33,18.89,"Step one: the walls."],
+  [19.33,22.28,"Concrete, packed with a thick grid of steel rebar."],
+  [22.75,26.10,"Try to drill through it, and the bit hits steel every few inches."],
+  [26.68,28.14,"Step two: the door."],
+  [28.67,34.64,"Real vault doors are layers of steel, up to three feet thick… and they can weigh over twenty tons."],
+  [35.14,38.69,"But the hinge is balanced so well, you can swing it shut with one finger."],
+  [39.32,40.90,"Step three: the bolts."],
+  [41.31,46.63,"Spin the wheel, and a dozen steel bolts shoot out of the door, deep into the frame on every side."],
+  [47.24,48.97,"Step four: the time lock."],
+  [49.45,56.08,"Inside the door are clocks. Set them for eight hours… and the door will not open. Not even with the right code."],
+  [56.67,58.46,"Step five: the relocker."],
+  [58.98,67.48,"Behind the lock sits a sheet of glass. Drill into it, and the glass shatters… and springs slam extra bolts shut that only a locksmith can undo."],
+  [68.13,70.49,"That night, the blue jay showed up with a drill."],
+  [71.10,74.65,"He drilled. The glass shattered. Every bolt slammed shut…"],
+  [75.15,76.98,"with his beak still stuck in the hole."],
+  [77.50,78.81,"Our squirrel left a reply."],
+  [79.34,80.45,"\"Skill issue.\""],
+];
+const SPLIT = {
+  7:[[17.33,17.96,"Step one:"],[18.30,18.89,"the walls."]],
+  8:[[19.33,19.78,"Concrete,"],[20.17,22.28,"packed with a thick grid of steel rebar."]],
+  9:[[22.75,23.61,"Try to drill through it,"],[23.91,26.10,"and the bit hits steel every few inches."]],
+  10:[[26.68,27.34,"Step two:"],[27.74,28.14,"the door."]],
+  11:[[28.67,30.70,"Real vault doors are layers of steel,"],[30.92,32.18,"up to three feet thick…"],[32.54,34.64,"and they can weigh over twenty tons."]],
+  12:[[35.14,36.77,"But the hinge is balanced so well,"],[37.02,38.69,"you can swing it shut with one finger."]],
+  13:[[39.32,39.99,"Step three:"],[40.30,40.90,"the bolts."]],
+  14:[[41.31,42.20,"Spin the wheel,"],[42.20,44.52,"and a dozen steel bolts shoot out of the door,"],[44.85,46.63,"deep into the frame on every side."]],
+  15:[[47.24,47.91,"Step four:"],[48.26,48.97,"the time lock."]],
+  16:[[49.45,51.02,"Inside the door are clocks."],[51.41,52.69,"Set them for eight hours…"],[52.92,54.34,"and the door will not open."],[54.76,56.08,"Not even with the right code."]],
+  17:[[56.67,57.42,"Step five:"],[57.76,58.46,"the relocker."]],
+  18:[[58.98,60.96,"Behind the lock sits a sheet of glass."],[61.33,63.36,"Drill into it, and the glass shatters…"],[63.66,65.68,"and springs slam extra bolts shut"],[66.0,67.46,"that only a locksmith can undo."]],
+  19:[[68.13,68.63,"That night,"],[68.97,70.49,"the blue jay showed up with a drill."]],
+  20:[[71.10,71.69,"He drilled."],[72.02,72.94,"The glass shattered."],[73.27,74.65,"Every bolt slammed shut…"]],
+};
+const K = i => LINES[i][0], E = i => LINES[i][1];
+const TOTAL = E(LINES.length-1) + 1.5;
+const HOT = /^(squirrel|hundred|acorns|blue|jay|stole|comment\.|"skill|issue\."|vault\.|walls\.|concrete,|rebar\.|drill|steel|door\.|layers|three|feet|thick…|twenty|tons\.|hinge|finger\.|bolts\.|wheel,|dozen|bolts|frame|lock\.|clocks\.|eight|hours…|not|code\.|relocker\.|glass\.|glass|shatters…|springs|locksmith|night,|shattered\.|slammed|beak|stuck|hole\.|reply\.)$/i;
+const WORDS = []; LINES.forEach((L0,li)=>{ (SPLIT[li] || [L0]).forEach(([a,b,txt])=>{ const ws = txt.split(" "); const tot = ws.reduce((s,w)=>s+w.length+3,0); let acc = a;
+  ws.forEach(w=>{ const d = (b-a)*(w.length+3)/tot; WORDS.push({t:acc, e:acc+d, w, li}); acc += d; }); }); });
+const wt = (li, w) => { const x = WORDS.find(q=>q.li===li && q.w.toLowerCase().replace(/[^a-z0-9]/g,"").startsWith(w)); return x ? x.t : K(li); };
+
+// ── the world: an autumn forest clearing ──
+const hemi = scene.children.find(o=>o.isHemisphereLight);
+const skyTex = canvasTex(4, 256, (g)=>{ const gr = g.createLinearGradient(0,0,0,256); gr.addColorStop(0,"#4f9ae0"); gr.addColorStop(.5,"#9fd0f0"); gr.addColorStop(.8,"#f6e4c4"); gr.addColorStop(1,"#f8ecd4"); g.fillStyle = gr; g.fillRect(0,0,4,256); });
+const skyM = new T.MeshBasicMaterial({map:skyTex, side:T.BackSide, fog:false});
+scene.add(new T.Mesh(new T.SphereGeometry(200,32,16), skyM));
+scene.fog = new T.Fog(col("#efe0c0"), 16, 70);
+const moon = new T.Mesh(new T.CircleGeometry(3,40), new T.MeshBasicMaterial({color:col("#fff6d8"), transparent:true, fog:false})); moon.position.set(-25,30,-90); moon.lookAt(0,0,0); scene.add(moon);
+const stars = []; for(let k=0;k<60;k++){ const s = new T.Mesh(new T.CircleGeometry(.25 + rnd()*.25, 6), new T.MeshBasicMaterial({color:0xffffff, transparent:true, fog:false})); const a = rnd()*Math.PI*1.2 - Math.PI*.6 - Math.PI/2, e = .25 + rnd()*.9;
+  s.position.set(Math.cos(a)*150*Math.cos(e), 150*Math.sin(e), Math.sin(a)*150*Math.cos(e)); s.lookAt(0,0,0); scene.add(s); stars.push(s); }
+const grassTex = canvasTex(256, 256, (g,w,h)=>{ g.fillStyle = "#8bb455"; g.fillRect(0,0,w,h);
+  for(let i=0;i<60;i++){ const x = rnd()*w, y = rnd()*h, r = 10 + rnd()*40; const gr = g.createRadialGradient(x,y,0,x,y,r); const c = rnd()<.5 ? "110,150,60" : "160,190,90";
+    gr.addColorStop(0,"rgba("+c+",.6)"); gr.addColorStop(1,"rgba("+c+",0)"); g.fillStyle = gr; g.fillRect(x-r,y-r,2*r,2*r); }
+  for(let i=0;i<2500;i++){ g.fillStyle = rnd()<.5 ? "rgba(70,110,40,.35)" : "rgba(190,210,120,.3)"; g.fillRect(rnd()*w, rnd()*h, 1, 2 + rnd()*3); }
+  for(let i=0;i<120;i++){ g.fillStyle = ["#e0782a","#d9a12a","#b8452a","#e8b84a"][i%4]; g.save(); g.translate(rnd()*w, rnd()*h); g.rotate(rnd()*6); g.beginPath(); g.ellipse(0,0,4,2.2,0,0,7); g.fill(); g.restore(); } }, 30, 30);
+{ const gnd = new T.Mesh(new T.PlaneGeometry(240,240), new T.MeshStandardMaterial({map:grassTex, roughness:1})); gnd.rotation.x = -Math.PI/2; gnd.receiveShadow = true; scene.add(gnd); }
+// autumn trees all around, the big oak on the left
+const barkM = M("#6b4a30", 1), leafC = ["#e0782a","#d9a12a","#c4512a","#e8b84a","#9aa83a"];
+function tree(x, z, s, big){ const g = new T.Group(); g.position.set(x,0,z); g.scale.setScalar(s); scene.add(g);
+  const tr = new T.Mesh(new T.CylinderGeometry(big?.42:.22, big?.62:.32, 3.2, 10), barkM); tr.position.y = 1.6; tr.castShadow = tr.receiveShadow = true; g.add(tr);
+  const n = big ? 9 : 5; for(let k=0;k<n;k++){ const r = (big?1.2:.9) + rnd()*.6, a = k/n*Math.PI*2 + rnd(); const c = new T.Mesh(new T.IcosahedronGeometry(r, 1), M(leafC[(rnd()*5)|0], 1));
+    c.position.set(Math.cos(a)*(big?1.1:.7), 3.4 + rnd()*1.0, Math.sin(a)*(big?1.1:.7)); c.castShadow = true; g.add(c); }
+  return g; }
+const oak = tree(-3.9, -1.9, 1.15, true);
+{ const hole = new T.Mesh(new T.CircleGeometry(.2, 24), M("#2a1a10", 1)); hole.scale.y = 1.4; hole.position.set(-3.75, 1.55, -1.13); hole.rotation.y = .15; scene.add(hole); }
+for(let k=0;k<46;k++){ const a = rnd()*Math.PI*2, r = 6 + rnd()*26; const x = Math.cos(a)*r, z = Math.sin(a)*r - 4; if(z > 1 && Math.abs(x) < 9) continue; tree(x, z, .8 + rnd()*.7, false); }
+// bushes, mushrooms, rocks
+for(let k=0;k<18;k++){ const x = (rnd()-.5)*14, z = -3 - rnd()*6; const b = mk(new T.IcosahedronGeometry(.35 + rnd()*.3, 1), M(["#6f9a3e","#8aa83a","#c98a2a"][k%3], 1), x, .2, z); b.scale.y = .7; }
+for(let k=0;k<7;k++){ const x = -4.5 + rnd()*2.5 + (k>3?6:0), z = .4 + rnd()*2.2; const st = mk(new T.CylinderGeometry(.03,.04,.12,8), M("#f2e8d4",1), x, .06, z);
+  const cp = mk(new T.SphereGeometry(.09,16,8,0,Math.PI*2,0,Math.PI/2), M("#d83a2a",.8), x, .11, z); }
+for(let k=0;k<6;k++){ const r = mk(new T.DodecahedronGeometry(.18 + rnd()*.2, 0), M("#8d939b", 1), (rnd()-.5)*8, .08, 2 + rnd()*3); r.rotation.set(rnd()*3, rnd()*3, 0); r.scale.y = .6; if(Math.abs(r.position.x) < 1.6) r.position.x += 3; }
+
+// ── acorns: one nut + cap, instanced ──
+const nutG = new T.SphereGeometry(.055, 12, 10); nutG.scale(1, 1.25, 1); nutG.translate(0, .065, 0);
+const capG = new T.SphereGeometry(.06, 12, 6, 0, Math.PI*2, 0, Math.PI/2); capG.scale(1, .7, 1); capG.translate(0, .115, 0);
+const nutM = M("#b8742e", .6), capM = M("#6e4a2a", 1);
+function acornPile(cx, cz, N, R, Hh){ const nuts = new T.InstancedMesh(nutG, nutM, N), caps = new T.InstancedMesh(capG, capM, N); const m4 = new T.Matrix4(), q = new T.Quaternion(), e = new T.Euler(), p = new T.Vector3(), sc = new T.Vector3(1,1,1);
+  const pts = []; for(let k=0;k<N;k++){ const u = Math.sqrt(rnd()), a = rnd()*Math.PI*2, r = R*u; pts.push([cx + Math.cos(a)*r, Math.max(0, Hh*(1 - u) - .04 + rnd()*.05), cz + Math.sin(a)*r]); }
+  pts.sort((a,b)=>a[1]-b[1]);
+  pts.forEach((pt,k)=>{ e.set((rnd()-.5)*1.4, rnd()*6, (rnd()-.5)*1.4); q.setFromEuler(e); p.set(...pt); m4.compose(p, q, sc); nuts.setMatrixAt(k, m4); caps.setMatrixAt(k, m4); });
+  [nuts, caps].forEach(m=>{ m.castShadow = m.receiveShadow = true; scene.add(m); }); return {nuts, caps, N}; }
+const PILE = [-2.75, 1.25], pile = acornPile(PILE[0], PILE[1], 260, .6, .55);
+const stash = acornPile(.25, -.45, 90, .45, .35);
+function setPile(P, u){ const n = Math.round(P.N*clamp(u)); P.nuts.count = n; P.caps.count = n; P.nuts.visible = P.caps.visible = n > 0; }
+// a single acorn mesh (carried by the jay)
+const oneAcorn = new T.Group(); { const a = new T.Mesh(nutG, nutM), b = new T.Mesh(capG, capM); oneAcorn.add(a, b); oneAcorn.scale.setScalar(1.3); scene.add(oneAcorn); }
+
+// ── the vault ──
+const VW = 2.6, VH = 1.8, WT = .25, VZ0 = -1.2, VZ1 = 1.0, DR = .62, DCY = .82;
+const concTex = canvasTex(256, 256, (g,w,h)=>{ g.fillStyle = "#c2bdb2"; g.fillRect(0,0,w,h); for(let i=0;i<4000;i++){ g.fillStyle = "rgba("+(rnd()<.5?"90,88,82":"235,232,225")+","+(rnd()*.25)+")"; g.fillRect(rnd()*w, rnd()*h, 1+rnd()*2, 1+rnd()*2); }
+  g.strokeStyle = "rgba(80,78,72,.35)"; g.lineWidth = 2; for(let y=0;y<h;y+=64){ g.beginPath(); g.moveTo(0,y); g.lineTo(w,y); g.stroke(); }
+  for(let i=0;i<14;i++){ g.fillStyle = "rgba(70,68,64,.5)"; g.beginPath(); g.arc(rnd()*w, rnd()*h, 2, 0, 7); g.fill(); } }, 2, 2);
+const concMat = () => new T.MeshStandardMaterial({map:concTex, color:col("#ffffff"), roughness:.95, transparent:true, opacity:1});
+const boxB = (w,h,d) => { const g = new T.BoxGeometry(w,h,d); g.translate(0,h/2,0); return g; };
+const walls = {};
+walls.back = mk(boxB(VW, VH, WT), concMat(), 0, 0, VZ0 + WT/2);
+walls.left = mk(boxB(WT, VH, VZ1 - VZ0 - WT), concMat(), -VW/2 + WT/2, 0, (VZ0 + VZ1)/2 + WT/2);
+walls.right = mk(boxB(WT, VH, VZ1 - VZ0 - WT), concMat(), VW/2 - WT/2, 0, (VZ0 + VZ1)/2 + WT/2);
+{ const s = new T.Shape(); s.moveTo(-VW/2, 0); s.lineTo(VW/2, 0); s.lineTo(VW/2, VH); s.lineTo(-VW/2, VH); s.closePath();
+  const hole = new T.Path(); hole.absarc(0, DCY, DR + .03, 0, Math.PI*2, true); s.holes.push(hole);
+  const g = new T.ExtrudeGeometry(s, {depth:WT, bevelEnabled:false, curveSegments:48}); walls.front = mk(g, concMat(), 0, 0, VZ1 - WT); }
+walls.roof = mk(new T.BoxGeometry(VW + .1, WT, VZ1 - VZ0 + .1), concMat(), 0, VH + WT/2, (VZ0 + VZ1)/2);
+const floorSlab = mk(new T.BoxGeometry(VW, .06, VZ1 - VZ0), M("#a9a49a", 1), 0, .03, (VZ0 + VZ1)/2);
+const frameRing = mk(new T.TorusGeometry(DR + .06, .04, 12, 64), M("#8e969e", .35, {metalness:.7}), 0, DCY, VZ1 + .005);
+const sign = (()=>{ const tx = canvasTex(512, 96, (g,w,h)=>{ g.fillStyle = "#1d2a3a"; g.fillRect(0,0,w,h); g.strokeStyle = "#e8c24a"; g.lineWidth = 6; g.strokeRect(6,6,w-12,h-12);
+  g.fillStyle = "#e8c24a"; g.font = "700 54px Fredoka, sans-serif"; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText("ACORN RESERVE", w/2, h/2+3); });
+  const m = mk(new T.PlaneGeometry(1.6, .3), new T.MeshStandardMaterial({map:tx, roughness:.6})); m.position.set(0, VH - .2, VZ1 + .01); return m; })();
+// rebar: a grid of thin steel bars inside every wall (instanced cylinders)
+const rebarM = M("#8a4b2a", .55, {metalness:.5});
+const RB = []; const bar = (a, b) => RB.push([a, b]);
+{ const S = .2;
+  for(let x=-VW/2+.15; x<=VW/2-.14; x+=S){ bar([x,0,VZ0+WT/2],[x,VH,VZ0+WT/2]); }
+  for(let y=.1; y<VH; y+=S){ bar([-VW/2+.08,y,VZ0+WT/2],[VW/2-.08,y,VZ0+WT/2]); }
+  for(const sx of [-1,1]){ const x = sx*(VW/2 - WT/2);
+    for(let z=VZ0+.15; z<=VZ1-.1; z+=S) bar([x,0,z],[x,VH,z]);
+    for(let y=.1; y<VH; y+=S) bar([x,y,VZ0+.08],[x,y,VZ1-.08]); }
+  const zf = VZ1 - WT/2, RH = DR + .12;
+  for(let x=-VW/2+.15; x<=VW/2-.14; x+=S){ if(Math.abs(x) < RH){ const d = Math.sqrt(RH*RH - x*x); bar([x,0,zf],[x,DCY-d,zf]); bar([x,DCY+d,zf],[x,VH,zf]); } else bar([x,0,zf],[x,VH,zf]); }
+  for(let y=.1; y<VH; y+=S){ if(Math.abs(y-DCY) < RH){ const d = Math.sqrt(RH*RH - (y-DCY)*(y-DCY)); bar([-VW/2+.08,y,zf],[-d,y,zf]); bar([d,y,zf],[VW/2-.08,y,zf]); } else bar([-VW/2+.08,y,zf],[VW/2-.08,y,zf]); } }
+const rebar = (()=>{ const g = new T.CylinderGeometry(.018, .018, 1, 6); const m = new T.InstancedMesh(g, rebarM, RB.length); const m4 = new T.Matrix4(), q = new T.Quaternion(), up = new T.Vector3(0,1,0);
+  RB.forEach(([a,b],k)=>{ const A = new T.Vector3(...a), B = new T.Vector3(...b), d = B.clone().sub(A), L = d.length(); q.setFromUnitVectors(up, d.normalize()); m4.compose(A.clone().add(B).multiplyScalar(.5), q, new T.Vector3(1, L, 1)); m.setMatrixAt(k, m4); });
+  m.castShadow = true; const grp = new T.Group(); grp.add(m); scene.add(grp); return grp; })();
+
+// ── the door: five layers of steel on a hinge, a wheel, a dial; bolts, time lock and relocker on the back ──
+const steel = c => M(c, .32, {metalness:.75});
+const hinge = new T.Group(); hinge.position.set(-DR - .03, DCY, VZ1 + .02); scene.add(hinge);
+const door = new T.Group(); door.position.set(DR + .03, 0, 0); hinge.add(door);
+const DT = .066, layers = [];
+["#a9b1b9","#8e969e","#b6bcc2","#858d95","#9da5ad"].forEach((c,k)=>{ const g = new T.CylinderGeometry(DR - k*.004, DR - k*.004, DT - .006, 64); g.rotateX(Math.PI/2);
+  const m = new T.Mesh(g, steel(c)); m.position.z = -DT/2 - k*DT; m.castShadow = m.receiveShadow = true; door.add(m); layers.push(m); });
+const DBACK = -5*DT;
+const rim = new T.Mesh(new T.TorusGeometry(DR - .04, .025, 10, 64), steel("#c8ced4")); rim.position.z = .005; door.add(rim);
+for(let k=0;k<16;k++){ const a = k/16*Math.PI*2; const r = new T.Mesh(new T.SphereGeometry(.022, 10, 6), steel("#d4d9de")); r.position.set(Math.cos(a)*(DR-.1), Math.sin(a)*(DR-.1), .01); door.add(r); }
+const wheel = new T.Group(); wheel.position.set(0, -.1, .05); door.add(wheel);
+{ const tor = new T.Mesh(new T.TorusGeometry(.2, .022, 10, 40), steel("#d8dde2")); wheel.add(tor);
+  for(let k=0;k<4;k++){ const sp = new T.Mesh(new T.CylinderGeometry(.016, .016, .4, 8), steel("#c8ced4")); sp.rotation.z = k*Math.PI/4; wheel.add(sp); }
+  const hub = new T.Mesh(new T.CylinderGeometry(.05, .05, .05, 16), steel("#e4e8ec")); hub.rotation.x = Math.PI/2; wheel.add(hub);
+  for(let k=0;k<4;k++){ const kn = new T.Mesh(new T.SphereGeometry(.03, 10, 8), M("#1d1830", .5)); const a = k*Math.PI/2 + Math.PI/4; kn.position.set(Math.cos(a)*.2, Math.sin(a)*.2, .02); wheel.add(kn); } }
+const dialTex = canvasTex(128, 128, (g,w,h)=>{ g.fillStyle = "#1d1830"; g.beginPath(); g.arc(64,64,62,0,7); g.fill(); g.strokeStyle = "#f4f0e6"; g.lineWidth = 3;
+  for(let k=0;k<40;k++){ const a = k/40*Math.PI*2, r0 = k%5 ? 50 : 42; g.beginPath(); g.moveTo(64+Math.cos(a)*r0, 64+Math.sin(a)*r0); g.lineTo(64+Math.cos(a)*60, 64+Math.sin(a)*60); g.stroke(); }
+  g.fillStyle = "#e8c24a"; g.beginPath(); g.arc(64,64,18,0,7); g.fill(); });
+const dial = new T.Mesh(new T.CylinderGeometry(.09, .09, .04, 32), [steel("#2a2440"), new T.MeshStandardMaterial({map:dialTex, roughness:.4}), steel("#2a2440")]); dial.rotation.x = Math.PI/2; dial.position.set(0, .3, .02); door.add(dial);
+// the 12 main bolts, around the edge on the back half of the door
+const bolts = []; for(let k=0;k<12;k++){ const a = k/12*Math.PI*2 + Math.PI/12; const g = new T.CylinderGeometry(.034, .034, .24, 12); const m = new T.Mesh(g, steel("#e2e6ea"));
+  m.rotation.z = a - Math.PI/2; m.castShadow = true; door.add(m); bolts.push({m, a}); }
+function setBolts(u){ bolts.forEach(b=>{ const r = lerp(.46, .7, u); b.m.position.set(Math.cos(b.a)*r, Math.sin(b.a)*r, DBACK*.55); }); }
+// back of the door: time lock (three clocks), the combination lock box, the glass plate, and two spring-loaded relocker bolts
+const backPlate = new T.Mesh(new T.CylinderGeometry(.4, .4, .02, 48), steel("#6f7780")); backPlate.rotation.x = Math.PI/2; backPlate.position.z = DBACK - .01; door.add(backPlate);
+const tlBox = new T.Mesh(new T.BoxGeometry(.5, .17, .06), M("#2a2440", .5)); tlBox.position.set(0, .2, DBACK - .05); door.add(tlBox);
+const clockC = document.createElement("canvas"); clockC.width = 384; clockC.height = 128; const clockG = clockC.getContext("2d");
+const clockTex = new T.CanvasTexture(clockC); clockTex.encoding = T.sRGBEncoding;
+const clockFace = new T.Mesh(new T.PlaneGeometry(.47, .156), new T.MeshStandardMaterial({map:clockTex, roughness:.5, emissive:col("#ffffff"), emissiveMap:clockTex, emissiveIntensity:.15}));
+clockFace.rotation.y = Math.PI; clockFace.position.set(0, .2, DBACK - .081); door.add(clockFace);
+function drawClocks(hrs, glow){ const g = clockG; g.setTransform(1,0,0,1,0,0); g.fillStyle = "#2a2440"; g.fillRect(0,0,384,128);
+  for(let k=0;k<3;k++){ const cx = 64 + k*128, cy = 64; g.fillStyle = glow ? "#fff6c8" : "#f4f0e6"; g.beginPath(); g.arc(cx,cy,54,0,7); g.fill(); g.strokeStyle = "#e8c24a"; g.lineWidth = 6; g.stroke();
+    g.strokeStyle = "#1d1830"; g.lineWidth = 3; for(let j=0;j<12;j++){ const a = j/12*Math.PI*2; g.beginPath(); g.moveTo(cx+Math.cos(a)*42, cy+Math.sin(a)*42); g.lineTo(cx+Math.cos(a)*50, cy+Math.sin(a)*50); g.stroke(); }
+    const h = hrs + k*.0, ah = h/12*Math.PI*2 - Math.PI/2, am = (h%1)*Math.PI*2 - Math.PI/2;
+    g.lineCap = "round"; g.lineWidth = 7; g.beginPath(); g.moveTo(cx,cy); g.lineTo(cx+Math.cos(ah)*26, cy+Math.sin(ah)*26); g.stroke();
+    g.lineWidth = 4; g.strokeStyle = "#d83a2a"; g.beginPath(); g.moveTo(cx,cy); g.lineTo(cx+Math.cos(am)*42, cy+Math.sin(am)*42); g.stroke();
+    g.fillStyle = "#1d1830"; g.beginPath(); g.arc(cx,cy,6,0,7); g.fill(); }
+  clockTex.needsUpdate = true; }
+drawClocks(0, false);
+const lockBox = new T.Mesh(new T.BoxGeometry(.2, .18, .06), M("#c9a23a", .4, {metalness:.6})); lockBox.position.set(0, -.08, DBACK - .05); door.add(lockBox);
+const glassM = new T.MeshStandardMaterial({color:col("#9fe0ff"), roughness:.05, metalness:.1, transparent:true, opacity:.55, emissive:col("#5fc8ff"), emissiveIntensity:.25, side:T.DoubleSide});
+const glass = new T.Mesh(new T.BoxGeometry(.3, .26, .012), glassM); glass.position.set(0, -.08, DBACK - .095); door.add(glass);
+const glassEdge = new T.LineSegments(new T.EdgesGeometry(new T.BoxGeometry(.3, .26, .012)), new T.LineBasicMaterial({color:0xffffff})); glass.add(glassEdge);
+const shards = []; for(let k=0;k<16;k++){ const s = new T.Shape(); s.moveTo(0,0); s.lineTo(.03 + rnd()*.05, .01); s.lineTo(.01, .03 + rnd()*.05); s.closePath();
+  const m = new T.Mesh(new T.ShapeGeometry(s), glassM); m.visible = false; door.add(m); shards.push({m, v:[(rnd()-.5)*.9, rnd()*.6 + .1, -(.4 + rnd()*.6)], sp:[rnd()*9, rnd()*9, rnd()*9], o:[(rnd()-.5)*.25, (rnd()-.5)*.2]}); }
+const relock = [], springs = [];
+for(const sx of [-1,1]){ const m = new T.Mesh(new T.CylinderGeometry(.036, .036, .2, 12), M("#e0402e", .4, {metalness:.3})); m.position.set(sx*.21, -.3, DBACK - .06); door.add(m); relock.push(m);
+  const pts = []; for(let k=0;k<=60;k++){ const u = k/60; pts.push(new T.Vector3(Math.cos(u*Math.PI*14)*.03, u, Math.sin(u*Math.PI*14)*.03)); }
+  const sp = new T.Mesh(new T.TubeGeometry(new T.CatmullRomCurve3(pts), 120, .007, 6), steel("#e8ecef")); sp.position.set(sx*.21, -.2, DBACK - .06); door.add(sp); springs.push(sp);
+  const tr = new T.Mesh(new T.CylinderGeometry(.004, .004, .3, 4), M("#1d1830", .6)); tr.rotation.z = sx*1.1; tr.position.set(sx*.12, -.14, DBACK - .1); door.add(tr); }
+function setRelock(u){ relock.forEach(m=>{ m.position.y = lerp(-.3, -.58, u); }); springs.forEach(s=>{ s.position.y = lerp(-.2, -.48, u); s.scale.y = lerp(.08, .28, u); }); }
+// the drill (a 3D prop): yellow body, black grip, spinning bit along -z
+const drill = new T.Group(); scene.add(drill); const bit = new T.Group(); drill.add(bit);
+{ const body = new T.Mesh(new T.BoxGeometry(.1, .1, .26), M("#f2b81a", .5)); body.position.z = .13; drill.add(body);
+  const grip = new T.Mesh(new T.BoxGeometry(.07, .18, .08), M("#2a2a30", .7)); grip.position.set(0, -.12, .2); grip.rotation.x = -.25; drill.add(grip);
+  const bat = new T.Mesh(new T.BoxGeometry(.11, .05, .12), M("#2a2a30", .7)); bat.position.set(0, -.22, .2); drill.add(bat);
+  const chuck = new T.Mesh(new T.CylinderGeometry(.03, .04, .06, 12), M("#3a3a42", .4, {metalness:.6})); chuck.rotation.x = Math.PI/2; chuck.position.z = -.02; drill.add(chuck);
+  const b = new T.Mesh(new T.CylinderGeometry(.008, .012, .2, 8), steel("#dfe4e8")); b.rotation.x = Math.PI/2; b.position.z = -.14; bit.add(b);
+  const fl = new T.Mesh(new T.TorusGeometry(.011, .004, 4, 8), steel("#ffffff")); fl.position.z = -.12; bit.add(fl); }
+drill.traverse(o=>{ if(o.isMesh) o.castShadow = true; });
+// night lights: a lamp on the vault and a light inside
+const lampL = new T.PointLight(0xffc878, 0, 6, 1.6); lampL.position.set(.9, 1.5, 1.9); scene.add(lampL);
+const inL = new T.PointLight(0xfff0d0, 0, 5, 1.4); inL.position.set(0, 1.4, -.5); scene.add(inL);
+const headL = new T.PointLight(0xfff6c8, 0, 3, 1.5); scene.add(headL);
+
+// ── the paper puppets: each is a card redrawn every frame ──
+const grain = (()=>{ const c = document.createElement("canvas"); c.width = c.height = 256; const x = c.getContext("2d");
+  const im = x.createImageData(256,256); for(let i=0;i<im.data.length;i+=4){ const v = 205 + rnd()*50; im.data[i]=im.data[i+1]=im.data[i+2]=v; im.data[i+3]=255; }
+  x.putImageData(im,0,0); x.globalAlpha = .16; x.strokeStyle = "#8a7a60"; x.lineWidth = .7;
+  for(let k=0;k<140;k++){ const a = rnd()*Math.PI*2, l = 4+rnd()*14, px = rnd()*256, py = rnd()*256; x.beginPath(); x.moveTo(px,py); x.lineTo(px+Math.cos(a)*l, py+Math.sin(a)*l); x.stroke(); }
+  return c; })();
+const hx2 = h => h[0]==='#' ? [parseInt(h.slice(1,3),16), parseInt(h.slice(3,5),16), parseInt(h.slice(5,7),16)] : h.match(/[\d.]+/g).slice(0,3).map(Number);
+const mix = (a,b,t) => { const A = hx2(a), B = hx2(b); return "rgb("+A.map((v,i)=>Math.round(lerp(v,B[i],t))).join(",")+")"; };
+let g = null;
+function base(p, c){ g.save(); g.shadowColor = "rgba(30,25,20,.35)"; g.shadowBlur = 7; g.shadowOffsetX = 3; g.shadowOffsetY = 4;
+  g.fillStyle = "#fffaf0"; g.strokeStyle = "#fffaf0"; g.lineWidth = .026; g.lineJoin = "round"; g.fill(p); g.stroke(p); g.restore(); g.fillStyle = c; g.fill(p); }
+function layer(clip, p, c, sh){ g.save(); if(clip) g.clip(clip); g.shadowColor = "rgba(20,20,30,"+(sh==null?.28:sh)+")"; g.shadowBlur = 5; g.shadowOffsetX = 2; g.shadowOffsetY = 3; g.fillStyle = c; g.fill(p); g.restore(); }
+const ell = (x,y,rx,ry,rot) => { const p = new Path2D(); p.ellipse(x,y,rx,ry,rot||0,0,Math.PI*2); return p; };
+function stroke(pts, w, c, edge){ const p = new Path2D(); p.moveTo(pts[0][0],pts[0][1]); for(let k=1;k<pts.length;k++) p.lineTo(pts[k][0],pts[k][1]);
+  g.save(); g.lineCap = g.lineJoin = "round"; if(edge !== false){ g.shadowColor = "rgba(30,25,20,.3)"; g.shadowBlur = 5; g.shadowOffsetX = 2; g.shadowOffsetY = 3; g.strokeStyle = "#fffaf0"; g.lineWidth = w + .026; g.stroke(p); g.shadowColor = "transparent"; }
+  g.strokeStyle = c; g.lineWidth = w; g.stroke(p); g.restore(); }
+const PPU = 240, PB = [-.85, -.08, .7, 1.6];
+function makePuppet(){ const CW = Math.ceil((PB[2]-PB[0])*PPU), CH = Math.ceil((PB[3]-PB[1])*PPU);
+  const dc = document.createElement("canvas"); dc.width = CW; dc.height = CH; const keep = document.createElement("canvas"); keep.width = CW; keep.height = CH;
+  const tex = new T.CanvasTexture(dc); tex.encoding = T.sRGBEncoding; tex.anisotropy = 8;
+  const card = new T.Mesh(new T.PlaneGeometry(PB[2]-PB[0], PB[3]-PB[1]), new T.MeshStandardMaterial({map:tex, transparent:true, alphaTest:.4, side:T.DoubleSide, roughness:.95}));
+  card.position.set((PB[0]+PB[2])/2, (PB[3]+PB[1])/2, 0); card.castShadow = true;
+  card.customDepthMaterial = new T.MeshDepthMaterial({depthPacking:T.RGBADepthPacking, map:tex, alphaTest:.4});
+  const flip = new T.Group(); flip.add(card); const yaw = new T.Group(); yaw.add(flip); const root = new T.Group(); root.add(yaw); scene.add(root);
+  return {CW, CH, dc, g:dc.getContext("2d"), keep, kg:keep.getContext("2d"), tex, card, flip, yaw, root}; }
+// ── the squirrel (faces +x) ──
+function fluff(pts){ const p = new Path2D(); pts.forEach(([x,y,r])=>{ p.moveTo(x+r,y); p.arc(x,y,r,0,Math.PI*2); }); return p; }
+function drawSquirrel(P, s){
+  g = P.g; g.setTransform(1,0,0,1,0,0); g.globalCompositeOperation = "source-over"; g.globalAlpha = 1; g.clearRect(0,0,P.CW,P.CH);
+  g.setTransform(PPU,0,0,-PPU,-PB[0]*PPU,PB[3]*PPU);
+  const coat = "#c8642a", coatD = "#94461c", belly = "#f4dcb4", hop = s.hop||0, sway = s.sway||0;
+  g.save(); g.translate(0, hop);
+  // the bushy tail: a chain of puffs curling up behind
+  const TP = [], TQ = []; for(let k=0;k<=22;k++){ const u = k/22, x = -.14 - .36*Math.sin(u*Math.PI*.95) + .22*u*u + sway*u*u*.15, y = .12 + 1.0*u - .12*u*u*u;
+    const r = .07 + .12*Math.sin(Math.min(1,u*1.1)*Math.PI*.85); TP.push([x, y, r]); TQ.push([x + .02, y - .01, r*.62]); }
+  base(fluff(TP), coatD); layer(null, fluff(TQ), coat, .12);
+  g.save(); g.strokeStyle = "rgba(255,230,200,.35)"; g.lineWidth = .008; g.lineCap = "round"; TP.forEach(([x,y,r],k)=>{ if(k%2) return; g.beginPath(); g.arc(x,y,r*.8,2.2,3.6); g.stroke(); }); g.restore();
+  // feet + body
+  base(ell(-.02, .035, .12, .04), coatD); const body = ell(.06, .34, .19, .27, -.08); base(body, coat); layer(body, ell(.13, .3, .11, .21), belly, .05);
+  base(ell(.15, .035, .1, .038), coatD);
+  // head
+  g.save(); g.translate(.12, .7); g.rotate(s.headTilt||0); g.translate(-.12, -.7);
+  const ear = (x, r) => { const e = new Path2D(); e.moveTo(x - .05, .86); e.lineTo(x - .03 + r, 1.04); e.lineTo(x + .05, .88); e.closePath(); base(e, coatD); stroke([[x - .03 + r, 1.04],[x - .04 + r, 1.09]], .02, coatD, false); };
+  ear(.04, -.03);
+  const head = ell(.13, .78, .17, .15); base(head, coat);
+  ear(.15, .01);
+  const snout = ell(.26, .73, .1, .075, -.1); base(snout, belly); layer(head, ell(.22, .69, .1, .05), belly, 0);
+  g.fillStyle = "#3a1e12"; g.fill(ell(.35, .76, .028, .022));
+  const mouth = s.mouth || "smile"; g.save(); g.strokeStyle = "#3a1e12"; g.lineWidth = .011; g.lineCap = "round"; g.beginPath();
+  if(mouth === "smile"){ g.moveTo(.26,.7); g.quadraticCurveTo(.31,.67,.35,.7); }
+  else if(mouth === "sad"){ g.moveTo(.26,.68); g.quadraticCurveTo(.31,.71,.35,.68); }
+  else if(mouth === "smug"){ g.moveTo(.25,.69); g.quadraticCurveTo(.31,.69,.36,.72); }
+  else if(mouth === "flat"){ g.moveTo(.26,.69); g.lineTo(.35,.69); }
+  g.stroke(); g.restore();
+  if(mouth === "shock"){ g.fillStyle = "#3a1212"; g.fill(ell(.3,.675,.03,.035)); }
+  if(mouth !== "shock"){ base(new Path2D("M .29 .695 L .32 .695 L .318 .66 L .292 .66 Z"), "#fffaf0"); }
+  g.save(); g.strokeStyle = "rgba(60,30,15,.6)"; g.lineWidth = .004; [[.05,.02],[.06,0],[.05,-.02]].forEach(([dx,dy])=>{ g.beginPath(); g.moveTo(.33,.74+dy*.3); g.lineTo(.33+dx*1.6,.74+dy*1.8); g.stroke(); }); g.restore();
+  const ex = .19, ey = .82;
+  if(s.glasses){ const gl = new Path2D(); gl.moveTo(.12,.85); gl.lineTo(.27,.85); gl.quadraticCurveTo(.27,.79,.215,.785); gl.quadraticCurveTo(.13,.785,.12,.85); gl.closePath(); stroke([[.0,.86],[.13,.845]], .013, "#111", false); base(gl, "#14121a"); g.fillStyle = "rgba(255,255,255,.7)"; g.fill(ell(.23,.83,.018,.007,-.5)); }
+  else if(s.blink){ stroke([[ex-.028,ey],[ex+.028,ey]], .011, "#1c1412", false); }
+  else { g.fillStyle = "#1a1210"; g.fill(ell(ex, ey, .03, .036)); g.fillStyle = "#fff"; g.fill(ell(ex+.01, ey+.014, .011, .011)); g.fill(ell(ex-.008, ey-.012, .005, .005)); }
+  layer(head, ell(.22, .74, .035, .02), "rgba(255,120,120,.45)", 0);
+  const br = s.brow||0; if(br > 0) stroke([[.15,.885],[.24,.865]], .014, "#3a1e12", false); if(br < 0) stroke([[.15,.86],[.24,.89]], .014, "#3a1e12", false);
+  if(s.tear > 0){ g.save(); for(let k=0;k<2;k++){ const ph = ((s.time||0)*1.3 + k*.5) % 1; g.globalAlpha = s.tear*(1-ph); g.fillStyle = "#6cc8ff"; g.fill(ell(.18, .78 - ph*.3, .013, .019)); } g.restore(); }
+  if(s.hat > 0){ const off = (1-s.hat)*.5; g.save(); g.translate(0, off); const dome = new Path2D(); dome.moveTo(-.04,.9); dome.quadraticCurveTo(-.03,1.06,.12,1.06); dome.quadraticCurveTo(.27,1.06,.28,.9); dome.closePath();
+    base(ell(.12,.9,.21,.035), "#e8a90f"); base(dome, "#ffc61a"); g.fillStyle = "rgba(255,255,255,.45)"; g.fill(ell(.05,.99,.025,.045,.4)); stroke([[.12,1.06],[.12,.92]], .018, "#e8a90f", false); g.restore(); }
+  g.restore();
+  // arm + held item
+  const sh = [.12, .5]; let hand = [.2, .36]; const arm = s.arm || "rest";
+  if(arm === "hold") hand = [.27, .45]; else if(arm === "point") hand = [.4, .56]; else if(arm === "phone") hand = [.26, .56]; else if(arm === "up") hand = [.26, .74]; else if(arm === "hug") hand = [.3, .38];
+  const it = s.item;
+  if(it === "acorn"){ const [hx,hy] = hand; base(ell(hx+.02, hy+.05, .05, .062), "#b8742e"); const cap = new Path2D(); cap.moveTo(hx-.035, hy+.08); cap.quadraticCurveTo(hx+.02, hy+.16, hx+.075, hy+.08); cap.closePath(); base(cap, "#6e4a2a"); stroke([[hx+.02,hy+.13],[hx+.03,hy+.16]], .012, "#6e4a2a", false); }
+  if(it === "phone"){ const [hx,hy] = hand; g.save(); g.translate(hx+.02, hy+.04); g.rotate(-.25); const ph = new Path2D(); ph.rect(-.045,-.08,.09,.16); base(ph, "#1d1830"); g.fillStyle = s.screen ? "#bfe8ff" : "#3a5a8a"; g.fillRect(-.035,-.065,.07,.13); if(s.typing){ g.fillStyle = "#1d1830"; for(let k=0;k<3;k++) g.fillRect(-.028, .03 - k*.03, .056*((Math.sin((s.time||0)*9+k)+1.5)/2.5), .012); } g.restore(); }
+  if(arm === "point"){ stroke([sh, hand], .06, coat); stroke([hand, [hand[0]+.08, hand[1]+.01]], .018, coatD, true); }
+  else stroke([sh, hand], .06, coat);
+  base(ell(hand[0], hand[1], .033, .03), coatD);
+  g.restore();
+  finishCard(P);
+}
+function finishCard(P){
+  g.setTransform(1,0,0,1,0,0);
+  P.kg.clearRect(0,0,P.CW,P.CH); P.kg.drawImage(P.dc,0,0);
+  g.globalCompositeOperation = "multiply"; g.globalAlpha = .4; g.fillStyle = g.createPattern(grain,"repeat"); g.fillRect(0,0,P.CW,P.CH);
+  g.globalAlpha = 1; g.globalCompositeOperation = "destination-in"; g.drawImage(P.keep,0,0); g.globalCompositeOperation = "source-over";
+  P.tex.needsUpdate = true;
+}
+// ── the blue jay (faces +x). pose: stand | fly | stuck ──
+const BEAK = [.5, .66];
+function drawJay(P, s){
+  g = P.g; g.setTransform(1,0,0,1,0,0); g.globalCompositeOperation = "source-over"; g.globalAlpha = 1; g.clearRect(0,0,P.CW,P.CH);
+  g.setTransform(PPU,0,0,-PPU,-PB[0]*PPU,PB[3]*PPU);
+  const blue = "#3f7fd6", blueD = "#2a5aa8", white = "#f4f6fa", blk = "#1a1a24", pose = s.pose || "stand", tm = s.time||0;
+  g.save();
+  if(pose === "stuck"){ g.translate(BEAK[0], BEAK[1]); g.rotate(-.5 + .06*Math.sin(tm*13)); g.translate(-BEAK[0], -BEAK[1]); }
+  else if(pose === "fly"){ g.translate(0, .04*Math.sin(tm*14)); }
+  else if(pose === "stand"){ g.translate(0, s.hop||0); }
+  // legs
+  if(pose !== "fly"){ const kick = pose === "stuck" ? Math.sin(tm*16)*.09 : 0;
+    stroke([[.0,.28],[-.01 + kick,.12],[-.02 + kick,.0]], .016, "#5a4a5a", false); stroke([[.08,.28],[.08 - kick,.12],[.09 - kick,.0]], .016, "#5a4a5a", false);
+    stroke([[-.06 + kick,.0],[.03 + kick,.0]], .014, "#5a4a5a", false); stroke([[.05 - kick,.0],[.14 - kick,.0]], .014, "#5a4a5a", false); }
+  // tail: long, with black bars
+  g.save(); g.translate(-.12, .36); g.rotate(-.35 + (pose === "fly" ? .25 : 0) + .05*Math.sin(tm*3)); const tail = new Path2D(); tail.moveTo(0,.05); tail.lineTo(-.46,.06); tail.lineTo(-.5,-.02); tail.lineTo(-.46,-.06); tail.lineTo(0,-.05); tail.closePath(); base(tail, blue);
+  g.save(); g.clip(tail); for(let k=1;k<6;k++){ g.fillStyle = blk; g.fillRect(-k*.08 - .01, -.1, .018, .2); } g.fillStyle = white; g.fillRect(-.52, -.1, .06, .2); g.restore(); g.restore();
+  // body
+  const body = ell(.06, .42, .25, .19, .3); base(body, blue); layer(body, ell(.14, .34, .17, .12, .3), "#dfe6ee", .05);
+  // wing (flaps when flying or stuck)
+  const flap = pose === "fly" ? Math.sin(tm*14)*.9 : pose === "stuck" ? Math.sin(tm*20)*.7 + .3 : (s.wingUp||0);
+  g.save(); g.translate(.06, .5); g.rotate(flap); const wing = new Path2D(); wing.moveTo(.08,.02); wing.quadraticCurveTo(-.05,.12,-.3,.02); wing.lineTo(-.26,-.05); wing.quadraticCurveTo(-.05,-.1,.08,-.04); wing.closePath(); base(wing, blueD);
+  g.save(); g.clip(wing); for(let k=0;k<5;k++){ g.fillStyle = blk; g.fillRect(-.24 + k*.06, -.1, .014, .25); } g.fillStyle = white; g.fillRect(-.32, -.1, .05, .25); g.restore(); g.restore();
+  // head + crest
+  const crest = new Path2D(); crest.moveTo(.14,.8); crest.lineTo(.0,.98); crest.lineTo(.08,.86); crest.lineTo(-.04,.92); crest.lineTo(.12,.78); crest.closePath(); base(crest, blue);
+  const head = ell(.27, .7, .15, .135); base(head, blue);
+  layer(head, ell(.34, .65, .11, .1), white, .02);
+  g.save(); g.strokeStyle = blk; g.lineWidth = .022; g.lineCap = "round"; g.beginPath(); g.moveTo(.2,.62); g.quadraticCurveTo(.3,.53,.42,.6); g.stroke(); g.restore();
+  // beak (opens when laughing)
+  const op = s.beakOpen||0; const up = new Path2D(); up.moveTo(.38,.7); up.lineTo(BEAK[0], BEAK[1] + .01); up.lineTo(.38,.655); up.closePath(); base(up, blk);
+  if(op > 0){ const lo = new Path2D(); lo.moveTo(.38,.65); lo.lineTo(.48, .63 - op*.05); lo.lineTo(.38,.625); lo.closePath(); base(lo, blk); }
+  // eye + brow
+  const ex = .32, ey = .73;
+  if(s.blink){ stroke([[ex-.025,ey],[ex+.025,ey]], .01, blk, false); }
+  else if(s.eyes === "x"){ stroke([[ex-.02,ey-.02],[ex+.02,ey+.02]], .01, blk, false); stroke([[ex-.02,ey+.02],[ex+.02,ey-.02]], .01, blk, false); }
+  else { g.fillStyle = blk; g.fill(ell(ex, ey, .027, s.eyes === "wide" ? .036 : .03)); g.fillStyle = "#fff"; g.fill(ell(ex+.009, ey+.012, .009, .009)); }
+  const br = s.brow == null ? 1 : s.brow; if(br > 0) stroke([[.27,.785],[.36,.765]], .015, blk, false); if(br < 0) stroke([[.27,.765],[.36,.79]], .015, blk, false);
+  // headlamp
+  if(s.lamp){ g.save(); g.strokeStyle = "#2a2a30"; g.lineWidth = .02; g.beginPath(); g.ellipse(.27,.72,.15,.06,-.15,0,Math.PI*2); g.stroke(); g.restore(); base(ell(.37,.79,.04,.035), "#2a2a30"); g.fillStyle = "#fff6a8"; g.fill(ell(.385,.795,.025,.022)); }
+  if(s.sweat > 0){ g.save(); for(let k=0;k<3;k++){ const ph = (tm*1.6 + k*.33) % 1; g.globalAlpha = s.sweat*(1-ph); g.fillStyle = "#8fdcff"; g.fill(ell(.18 - ph*.12 + k*.05, .86 + ph*.08 - ph*ph*.2, .013, .019)); } g.restore(); }
+  // items held in the wing tip / beak
+  if(s.item === "phone"){ g.save(); g.translate(.3, .42); g.rotate(-.3); const ph = new Path2D(); ph.rect(-.045,-.08,.09,.16); base(ph, "#1d1830"); g.fillStyle = "#bfe8ff"; g.fillRect(-.035,-.065,.07,.13); if(s.typing){ g.fillStyle = "#1d1830"; for(let k=0;k<3;k++) g.fillRect(-.028, .03 - k*.03, .056*((Math.sin(tm*9+k)+1.5)/2.5), .012); } g.restore();
+    stroke([[.1,.45],[.27,.42]], .04, blueD); }
+  if(s.item === "acorn"){ const hx = BEAK[0] - .02, hy = BEAK[1] - .06; base(ell(hx, hy, .045, .055), "#b8742e"); const cap = new Path2D(); cap.moveTo(hx-.05, hy+.03); cap.quadraticCurveTo(hx, hy+.1, hx+.05, hy+.03); cap.closePath(); base(cap, "#6e4a2a"); }
+  g.restore();
+  finishCard(P);
+}
+
+const sq = makePuppet(), jay = makePuppet();
+[sq, jay].forEach(P=>{ P.card.material.emissive = col("#ffffff"); P.card.material.emissiveMap = P.tex; P.card.material.emissiveIntensity = 0; });
+function place(P, x, y, z, face, sc){ P.root.position.set(x,y,z); P.root.scale.setScalar(sc||1); P.flip.scale.x = face < 0 ? -1 : 1;
+  P.yaw.rotation.y = Math.atan2(camera.position.x - x, camera.position.z - z); P.root.updateMatrixWorld(true); }
+// put the puppet so that its local point (lx, ly) lands on a world target
+function placeAt(P, tg, lx, ly, face, sc){ const yv = Math.atan2(camera.position.x - tg.x, camera.position.z - tg.z), rx = Math.cos(yv), rz = -Math.sin(yv);
+  place(P, tg.x - rx*lx*face*sc, tg.y - ly*sc, tg.z - rz*lx*face*sc, face, sc); }
+
+// ── cameras: [eye x,y,z, target x,y,z] ──
+const cams = {
+  open:[-2.2,.95,5.0, -2.4,.55,1.4], steal:[-2.0,1.45,6.6, -2.2,1.0,1.2], phone:[-1.6,1.05,4.6, -1.9,.85,1.5], sad:[-1.7,.85,3.9, -2.05,.62,1.75],
+  vault0:[3.4,2.6,9.4, -.2,.9,0], vault1:[2.4,1.9,7.6, -.3,.9,.2], lot:[2.6,2.7,7.8, 0,.6,0], walls:[3.8,3.1,6.6, 0,.7,-.1],
+  drill:[3.6,1.15,1.7, 1.3,.8,0], door:[2.3,1.5,6.6, -.45,.82,1.3], swing:[1.5,1.3,6.6, -.75,.75,1.6],
+  front:[0,1.0,5.6, 0,.85,1.0], bolts:[0,3.5,-2.5, 0,.82,.9], timelock:[.12,1.45,-1.05, 0,1.0,.8], relock:[.08,.95,-1.0, 0,.68,.8],
+  night:[2.7,1.15,3.9, .35,.78,1.45], inN:[.1,1.0,-1.1, 0,.7,.8], stuck:[1.8,.95,2.9, .0,.72,1.15], reply:[.7,1.05,5.4, -.5,.75,1.4], end:[.5,1.0,4.9, -.5,.74,1.4],
+};
+if(!portrait) Object.entries(cams).forEach(([n,v])=>{ const k = .8; v[0] = v[3] + (v[0]-v[3])*k; v[1] = v[4] + (v[1]-v[4])*k; v[2] = v[5] + (v[2]-v[5])*k; });
+const SW = wt(12, "swing");
+const CAMK = [[0,"open"],[K(1)-.3,"open"],[K(1)+.2,"steal"],[E(1)-.2,"steal"],[K(2)-.1,"phone"],[E(3)+.3,"phone"],[K(4)+.1,"sad"],[E(4)-.3,"sad"],
+  [K(5)-.05,"vault0",1],[K(6)-.2,"vault1"],[K(6)+.5,"lot",1],[K(7)+.2,"lot"],[K(8)-.2,"walls"],[K(9)-.4,"walls"],[K(9)-.1,"drill",1],[E(9)+.2,"drill"],
+  [K(10)-.1,"door",1],[K(12)-.4,"door"],[K(12)+.3,"swing"],[E(12)+.3,"swing"],
+  [K(13)-.1,"front",1],[K(14)+.7,"front"],[K(14)+1.5,"bolts"],[E(14)+.3,"bolts"],
+  [K(15)-.1,"timelock",1],[E(16)+.3,"timelock"],[K(17)-.1,"relock",1],[E(18)+.2,"relock"],
+  [K(19)-.1,"night",1],[K(20)+.75,"night"],[K(20)+.8,"inN",1],[E(20)+.2,"inN"],[K(21)-.1,"stuck",1],[E(21)+.1,"stuck"],[K(22)+.1,"reply"],[TOTAL,"end"]];
+const SHAKES = [];
+function camAt(t){ let a = CAMK[0], b = CAMK[0]; for(let k=0;k<CAMK.length;k++){ if(CAMK[k][0]<=t){ a = CAMK[k]; b = CAMK[k+1]||a; } }
+  if(b[2]) b = a; const span = b[0]-a[0], u = span>0 ? ease(clamp((t-a[0])/span)) : 0; const A = cams[a[1]], B = cams[b[1]];
+  const v = A.map((x,i)=>lerp(x,B[i],u)); const dr = Math.sin(t*.35)*.04, bob = .02*Math.sin(t*1.1);
+  let shake = 0; SHAKES.forEach(ts=>{ const a2 = t - ts; if(a2 > 0 && a2 < .45) shake = Math.max(shake, .05*(1 - a2/.45)); });
+  camera.position.set(v[0]+dr + shake*Math.sin(t*71), v[1]+bob + shake*Math.sin(t*57), v[2]); camera.fov = 40; camera.updateProjectionMatrix();
+  camera.lookAt(v[3]+dr*.5, v[4], v[5]); camera.updateMatrixWorld(true); return a[1]; }
+const scr = new T.Vector3();
+function toScreen(x,y,z){ scr.set(x,y,z).project(camera); return [(scr.x*.5+.5)*100, (-scr.y*.5+.5)*100]; }
+const tmpV = new T.Vector3();
+function doorPt(x,y,z){ door.updateMatrixWorld(true); tmpV.set(x,y,z); door.localToWorld(tmpV); return toScreen(tmpV.x,tmpV.y,tmpV.z); }
+function pupPt(P,x,y){ P.card.updateMatrixWorld(true); const v = new T.Vector3(x - (PB[0]+PB[2])/2, y - (PB[3]+PB[1])/2, 0); P.card.localToWorld(v); return toScreen(v.x,v.y,v.z); }
+
+// ── overlays ──
+function captions(t){
+  const cur = WORDS.findIndex(w=>t>=w.t && t<w.e + (w===WORDS[WORDS.length-1]?1.6:0));
+  let k = cur; if(k<0){ for(let j=WORDS.length-1;j>=0;j--) if(WORDS[j].e<=t && t-WORDS[j].e<.35){ k = j; break; } }
+  if(k<0) return "";
+  const li = WORDS[k].li, ws = WORDS.filter(w=>w.li===li);
+  const longest = Math.max(...ws.map(w=>w.w.length)), fit = Math.min(1, 12/longest), n = ws.length, shrink = n > 8 ? .84 : 1;
+  let h = '<div class="capbox" style="top:'+(portrait?69:73)+'%;font-size:'+((portrait?2.4:1.95)*fit*shrink).toFixed(3)+'em">';
+  ws.forEach(w=>{ const on = t>=w.t, now = w===WORDS[k] && t<w.e+.05, pop = now ? 1+.12*Math.sin(clamp((t-w.t)/.18)*Math.PI) : 1;
+    const c = now ? "#ffd84a" : (HOT.test(w.w) && on ? "#7fe8ff" : "#fff");
+    h += '<span class="w" style="color:'+c+';opacity:'+(on?1:0)+';transform:scale('+pop.toFixed(3)+')">'+w.w+'</span>'; });
+  return h + '</div>';
+}
+function hud(t, a, b, text, kind, top, size){
+  if(t<a || t>b) return ""; const i = clamp((t-a)/.25), o = clamp((b-t)/.2), s = back(i)*o;
+  return '<div class="hud '+kind+'" style="top:'+top+'%;font-size:'+(size||1.5)+'em;transform:translateX(-50%) scale('+s.toFixed(3)+') rotate('+(kind==="good"?-2:2)+'deg);opacity:'+o.toFixed(2)+'">'+text+'</div>';
+}
+const svgThermo = c => '<svg viewBox="0 0 20 40" style="height:1.1em"><rect x="7" y="2" width="6" height="26" rx="3" fill="#fff" stroke="#1d1830" stroke-width="2"/><circle cx="10" cy="31" r="7" fill="'+c+'" stroke="#1d1830" stroke-width="2"/><rect x="8.5" y="10" width="3" height="20" fill="'+c+'"/></svg>';
+const heartSvg = (c, broken) => '<svg viewBox="0 0 40 36" style="height:1em;vertical-align:-.12em"><path d="M20 34 C 6 24 0 16 3 9 C 6 2 15 1 20 8 C 25 1 34 2 37 9 C 40 16 34 24 20 34 Z" fill="'+c+'" stroke="#1d1830" stroke-width="3"/>'+(broken?'<path d="M20 8 L16 16 L23 21 L18 30" fill="none" stroke="#1d1830" stroke-width="3"/>':'')+'</svg>';
+function marker(xy, html, size, extra){ return '<div class="mk" style="left:'+xy[0].toFixed(2)+'%;top:'+xy[1].toFixed(2)+'%;font-size:'+(size||1)+'em;'+(extra||'')+'">'+html+'</div>'; }
+function xMark(xy, s){ return marker(xy,'<svg viewBox="0 0 40 40" style="width:2.1em;transform:scale('+s.toFixed(3)+')"><circle cx="20" cy="20" r="17" fill="#ff3b2e" stroke="#fff" stroke-width="4"/><path d="M13 13 L27 27 M27 13 L13 27" stroke="#fff" stroke-width="5" stroke-linecap="round"/></svg>'); }
+function sparkles(xy, u, n, c, spread){
+  if(u<=0 || u>=1) return ""; let h = "";
+  for(let k=0;k<n;k++){ const a = k/n*Math.PI*2 + k*.7, r = (spread||9)*ease(u)*(0.6+((k*7)%5)/10), s = Math.sin(u*Math.PI);
+    h += marker([xy[0]+Math.cos(a)*r*(H/W>1?1:H/W), xy[1]+Math.sin(a)*r*(W/H<1?W/H:1)], '<svg viewBox="0 0 20 20" style="width:1.3em;transform:scale('+s.toFixed(3)+') rotate('+(u*180+k*40)+'deg)"><path d="M10 0 L12.5 7.5 L20 10 L12.5 12.5 L10 20 L7.5 12.5 L0 10 L7.5 7.5 Z" fill="'+(c||"#fff3a0")+'" stroke="#1d1830" stroke-width="1"/></svg>'); }
+  return h; }
+const pop = (txt, c, sz) => '<span style="font-family:Fredoka;font-weight:700;font-size:'+(sz||2.0)+'em;color:'+(c||'#ffd24a')+';-webkit-text-stroke:.07em #1d1830;paint-order:stroke fill;white-space:nowrap">'+txt+'</span>';
+const bubble = txt => '<div style="background:#fffaf0;border:.11em solid #1d1830;border-radius:1em;padding:.15em .6em;font-family:Fredoka;font-weight:700;font-size:1.3em;white-space:nowrap;box-shadow:.1em .1em 0 #1d1830">'+txt+'</div>';
+const popAt = (t, ts, xy, txt, c, sz, dur, rot) => { const a = t - ts, d = dur||.6; if(a < 0 || a > d) return ""; return marker(xy, pop(txt, c, sz), 1, 'transform:translate(-50%,-50%) rotate('+(rot||-6)+'deg) scale('+back(clamp(a/.18)).toFixed(3)+');opacity:'+clamp((d-a)/.15).toFixed(2)); };
+const label = (xy, txt, kind, s, rot) => marker([clamp(xy[0],14,86), xy[1]], '<span class="hud '+kind+'" style="position:static;font-size:1.05em">'+txt+'</span>', 1, 'transform:translate(-50%,-50%) rotate('+(rot||-3)+'deg) scale('+s.toFixed(3)+')');
+function svgLine(pts, opts){ if(pts.length < 2) return ""; const d = pts.map((p,k)=>(k?"L":"M")+(p[0]*W/100).toFixed(1)+" "+(p[1]*H/100).toFixed(1)).join(" ");
+  return '<svg style="position:absolute;left:0;top:0;width:'+W+'px;height:'+H+'px;overflow:visible" viewBox="0 0 '+W+' '+H+'"><path d="'+d+'" fill="none" stroke="'+(opts.edge||"#1d1830")+'" stroke-width="'+((opts.w||10)+6)*U+'" stroke-linecap="round" stroke-linejoin="round" '+(opts.dash?'stroke-dasharray="'+opts.dash+'" stroke-dashoffset="'+(opts.off||0)+'"':'')+'/>'+
+    '<path d="'+d+'" fill="none" stroke="'+opts.c+'" stroke-width="'+(opts.w||10)*U+'" stroke-linecap="round" stroke-linejoin="round" '+(opts.dash?'stroke-dasharray="'+opts.dash+'" stroke-dashoffset="'+(opts.off||0)+'"':'')+'/></svg>'; }
+function rainCloud(xy, t, o){ let h = '<svg viewBox="0 0 120 60" style="width:5em;display:block"><path d="M20 50 C5 50 5 30 20 30 C20 12 45 8 52 22 C60 6 92 10 90 30 C108 28 110 50 94 50 Z" fill="#7f8aa0" stroke="#1d1830" stroke-width="4"/></svg>';
+  for(let k=0;k<7;k++){ const ph = ((t*2.2 + k*.37)%1); h += '<div style="position:absolute;left:'+(12+k*11)+'%;top:'+(70 + ph*110)+'%;width:.12em;height:.45em;background:#6cc8ff;border-radius:.1em;opacity:'+(1-ph).toFixed(2)+'"></div>'; }
+  return marker(xy, '<div style="position:relative">'+h+'</div>', 1, 'opacity:'+o.toFixed(2)); }
+function rain(t, o){ if(o <= 0) return ""; let h = '<div style="position:absolute;inset:0;opacity:'+o.toFixed(2)+'">';
+  for(let k=0;k<70;k++){ const x = (k*37.3)%100, ph = (t*1.7 + k*.137)%1; h += '<div style="position:absolute;left:'+(x - ph*6).toFixed(1)+'%;top:'+(ph*110-10).toFixed(1)+'%;width:.09em;height:1.3em;background:rgba(220,240,255,.7);transform:rotate(14deg)"></div>'; }
+  return h + '</div>'; }
+
+// ── comment cards ──
+const AV = {
+  jay:'<svg viewBox="0 0 40 40" style="width:2.3em;height:2.3em;flex:none"><circle cx="20" cy="20" r="19" fill="#9fd0f0" stroke="#1d1830" stroke-width="2"/><path d="M13 16 L6 5 L16 11 L13 3 L21 12 Z" fill="#3f7fd6" stroke="#1d1830" stroke-width="1.5"/><circle cx="20" cy="22" r="12" fill="#3f7fd6" stroke="#1d1830" stroke-width="1.5"/><ellipse cx="24" cy="26" rx="8" ry="6" fill="#f4f6fa"/><circle cx="23" cy="19" r="2.6" fill="#1a1a24"/><path d="M30 20 L39 22 L30 24 Z" fill="#1a1a24"/><path d="M17 28 Q25 34 32 27" stroke="#1a1a24" stroke-width="2.4" fill="none"/><path d="M19 15.5 L27 14" stroke="#1a1a24" stroke-width="2" stroke-linecap="round"/></svg>',
+  sq:'<svg viewBox="0 0 40 40" style="width:2.3em;height:2.3em;flex:none"><circle cx="20" cy="20" r="19" fill="#ffe7b0" stroke="#1d1830" stroke-width="2"/><path d="M9 14 L11 4 L16 11 Z M24 11 L29 4 L31 14 Z" fill="#94461c" stroke="#1d1830" stroke-width="1.5"/><circle cx="20" cy="22" r="12" fill="#c8642a" stroke="#1d1830" stroke-width="1.5"/><ellipse cx="22" cy="27" rx="7" ry="5" fill="#f4dcb4"/><rect x="11" y="16" width="8" height="5" rx="2" fill="#14121a"/><rect x="21" y="16" width="8" height="5" rx="2" fill="#14121a"/><path d="M19 18 L21 18" stroke="#14121a" stroke-width="1.6"/><circle cx="22" cy="24" r="1.8" fill="#3a1e12"/></svg>'};
+function commentHtml(who, handle, ago, text, likes, extra){
+  return '<div style="display:flex;gap:.5em;align-items:flex-start;background:#fff;border:.1em solid #1d1830;border-radius:.7em;padding:.45em .7em .4em;box-shadow:.12em .14em 0 #1d1830;text-align:left">'+AV[who]+
+    '<div style="flex:1;min-width:0"><div style="font-family:Nunito;font-weight:800;font-size:.72em;color:#62627a">'+handle+' <span style="font-weight:700;color:#9a9ab0">· '+ago+'</span>'+(extra||'')+'</div>'+
+    '<div style="font-family:Nunito;font-weight:900;font-size:1.12em;color:#1d1830;line-height:1.12;margin:.08em 0 .12em">'+text+'</div>'+
+    '<div style="font-family:Nunito;font-weight:800;font-size:.68em;color:#62627a;display:flex;gap:1.2em"><span>👍 '+likes+'</span><span>👎</span><span>Reply</span></div></div></div>'; }
+function card(t, a, b, html, top, indent){ if(t < a || t > b) return ""; const i = clamp((t-a)/.3), o = clamp((b-t)/.25), y = (1 - back(i))*-120, wob = 1.5*Math.sin(clamp((t-a)/.5)*Math.PI)*(1-clamp((t-a)/.5));
+  return '<div style="position:absolute;left:'+(50 + (indent||0)/2)+'%;top:'+top+'%;width:'+((portrait?88:58) - (indent||0))+'%;font-size:'+(portrait?1.38:1.05)+'em;transform:translate(-50%,'+y.toFixed(1)+'%) rotate('+wob.toFixed(2)+'deg);opacity:'+o.toFixed(2)+'">'+html+'</div>'; }
+const JH = '@bluejay_official';
+const COMMENTS = [[K(3)-.15, E(4)-.3, "skill issue 💀", "4.2K", "2m ago"], [24.7, 28.9, "bro is building a bunker for NUTS 😭", "11K", "3d ago"], [37.3, 41.2, "just go around the door lol", "2.7K", "3d ago"],
+  [45.3, 49.3, "ok but what if i just guess the code", "856", "2d ago"], [55.3, 59.3, "im literally him. i WILL get in", "1.1K", "1d ago"]];
+const sparkBurst = (xy, t, ts, n) => { const a = t - ts; if(a < 0 || a > .35) return ""; let h = ""; for(let k=0;k<(n||10);k++){ const an = k*2.39 + ts*7, r = 1 + a*22*(.6 + ((k*7)%5)/8), s = 1 - a/.35;
+  h += marker([xy[0] + Math.cos(an)*r*(portrait?1:.56), xy[1] + Math.sin(an)*r*(portrait?.56:1)], '<div style="width:'+(.35*s).toFixed(2)+'em;height:'+(.35*s).toFixed(2)+'em;border-radius:50%;background:#ffd24a;box-shadow:0 0 .4em #ff9a20"></div>'); } return h; };
+
+// ── the frame ──
+const DRILL1 = 61.45, GL1 = 62.45, RB1 = 63.75, DRILL2 = K(20) + .05, GL2 = 72.05, RB2 = 73.35;
+SHAKES.push(GL1, RB1, GL2, RB2, RB2 + .25, SW + 1.0);
+const S = {sq:{}, jay:{}};
+function renderAt(t){
+  const P = portrait, HT = P ? 18 : 23;
+  const cn = camAt(t);
+  const inside = camera.position.z < .4;
+  // ── lighting: day → night ──
+  const nf = ramp(t, K(19)-.5, K(19)+.6);
+  sun.intensity = lerp(1.0, .05, nf); hemi.intensity = lerp(.72, .13, nf); sun.color.setRGB(lerp(1,.6,nf), lerp(.94,.7,nf), lerp(.84,1,nf));
+  skyM.color.setRGB(lerp(1,.16,nf), lerp(1,.2,nf), lerp(1,.42,nf)); scene.fog.color.setRGB(lerp(.86,.06,nf), lerp(.74,.08,nf), lerp(.53,.18,nf));
+  moon.material.opacity = nf; moon.visible = nf > 0; stars.forEach(s=>{ s.visible = nf > 0; s.material.opacity = nf*(.5 + .5*Math.sin(t*2 + s.position.x)); });
+  lampL.intensity = .75*nf; inL.intensity = (inside ? 1.0 : 0)*nf + (inside ? .25 : 0); headL.intensity = 0;
+  [sq, jay].forEach(Pp=>{ Pp.card.material.emissiveIntensity = .38*nf; });
+  sun.position.set(camera.position.x + 6, 14, camera.position.z + 8); sun.target.position.set(camera.position.x - 1, 0, camera.position.z - 4);
+
+  // ── acorn pile + the vault build ──
+  const SW3 = [0,1,2].map(i=>K(1) + .1 + i*(E(1)+.4-K(1))/3);
+  let pileU = 1; SW3.forEach(ts=>{ if(t > ts + .45*(E(1)+.4-K(1))/3) pileU -= 1/3; }); setPile(pile, pileU < .01 ? 0 : pileU);
+  const preview = t >= K(5)-.05 && t < K(6)+.5, built = t >= K(6)+.5, vaultOn = preview || built;
+  const rebarU = preview ? 1 : ramp(t, K(7)+.1, K(7)+1.4), pourU = preview ? 1 : ramp(t, K(8)-.1, K(8)+1.4), roofU = preview ? 1 : ramp(t, K(8)+1.3, K(8)+1.9);
+  rebar.visible = vaultOn && rebarU > 0; rebar.scale.y = Math.max(.001, rebarU);
+  ["back","left","right","front"].forEach(n=>{ const w = walls[n]; w.visible = vaultOn && pourU > 0; w.scale.y = Math.max(.001, pourU); });
+  walls.roof.visible = vaultOn && roofU > 0; walls.roof.position.y = VH + WT/2 + 2.2*(1 - roofU);
+  floorSlab.visible = vaultOn && (preview || t > K(7)); frameRing.visible = sign.visible = vaultOn && pourU > .98;
+  const xr = clamp((t - wt(8,"grid") + .3)/.4)*(1 - clamp((t - E(9) - .3)/.4));
+  const fx = clamp((t - K(13) + .1)/.3)*(1 - clamp((t - K(14) - 1.4)/.3));
+  ["back","left","right","front","roof"].forEach(n=>{ let o = lerp(1, .38, xr); if(n === "front") o = Math.min(o, lerp(1, .3, fx)); const m = walls[n].material; m.opacity = o; m.depthWrite = o > .99; });
+  if(inside){ walls.roof.visible = false; walls.back.visible = false; }
+  setPile(stash, vaultOn && t > K(10) - .5 ? 1 : 0);
+  // door
+  const doorOn = preview || t > K(11) - .3;
+  hinge.visible = vaultOn && doorOn;
+  layers.forEach((m,k)=>{ const u = preview ? 1 : back(clamp((t - K(11) - .15 - k*.38)/.3)); m.visible = u > 0; m.scale.setScalar(Math.max(.001, u)); });
+  const detail = preview || t > K(11) + 2.0; [rim, wheel, dial, backPlate, tlBox, clockFace, lockBox].forEach(o=>o.visible = detail); bolts.forEach(b=>b.m.visible = detail);
+  hinge.rotation.y = preview ? 0 : -1.75*(1 - ease(clamp((t - SW - .25)/1.3)));
+  const wheelT = clamp((t - K(14) - .05)/1.0); wheel.rotation.z = -ease(wheelT)*Math.PI*3;
+  const boltU = preview ? 1 : ease(clamp((t - wt(14,"bolts") + .25)/.35)); setBolts(boltU);
+  // time lock
+  const SETT = wt(16, "set"); let hrs = 0, glow = false;
+  if(t > SETT){ hrs = ease(clamp((t - SETT)/1.1))*8; if(t > SETT + 1.1){ hrs = 8 - (t - SETT - 1.1)*.03; glow = true; } }
+  drawClocks(hrs, glow);
+  dial.rotation.y = 0; dial.rotation.x = Math.PI/2; dial.rotateY(Math.sin(clamp((t - 54.6)/1.2)*Math.PI*3)*1.5*(t > 54.6 && t < 55.8 ? 1 : 0));
+  // relocker: daytime demo, then the real thing at night
+  const night = t > K(19) - .2, DR_ = night ? DRILL2 : DRILL1, GL_ = night ? GL2 : GL1, RB_ = night ? RB2 : RB1;
+  glass.visible = detail && t < GL_; const sa = t - GL_;
+  shards.forEach(s=>{ s.m.visible = detail && sa > 0 && sa < 1.4; if(!s.m.visible) return; s.m.position.set(s.o[0] + s.v[0]*sa, -.08 + s.o[1] + s.v[1]*sa - 1.6*sa*sa, DBACK - .1 + s.v[2]*sa); s.m.rotation.set(s.sp[0]*sa, s.sp[1]*sa, s.sp[2]*sa); });
+  setRelock(ease(clamp((t - RB_)/.1)));
+  // the drill: a test on the side wall (step 1), the bit poking through in the relocker demo, the jay's drill at night
+  drill.visible = false; bit.rotation.z = t*60;
+  if(t > K(9) - .2 && t < E(9) + .4){ drill.visible = true; const into = ease(clamp((t - K(9) - .1)/1.0)); const hit = t > K(9) + 1.1;
+    drill.position.set(VW/2 + .5 - .2*into + (hit ? .015*Math.sin(t*90) : 0), .85 + (hit ? .01*Math.sin(t*77) : 0), .15); drill.rotation.set(0, Math.PI/2, 0); }
+
+  // ── puppets ──
+  const tm = t, blink = ((t*1000|0)%3700 < 120);
+  const s = Object.assign(S.sq, {time:tm, arm:"rest", item:null, mouth:"smile", brow:0, tear:0, hat:0, glasses:0, blink, hop:0, sway:Math.sin(t*2), headTilt:0, screen:0, typing:0});
+  const j = Object.assign(S.jay, {time:tm, pose:"stand", item:null, brow:1, blink:((t*1000+1300|0)%4100 < 120), beakOpen:0, lamp:0, sweat:0, eyes:null, hop:0, wingUp:0});
+  sq.root.visible = true; jay.root.visible = false;
+  if(t < K(5) - .05){                                                           // the stash, the theft, the comment
+    let x = -2.15, z = 1.8;
+    if(t < K(1)){ s.arm = "hug"; s.item = "acorn"; s.mouth = "smile"; s.headTilt = .05*Math.sin(t*3); }
+    else if(t < K(2) - .1){ s.arm = "up"; s.mouth = "shock"; s.brow = -1; s.hop = Math.abs(Math.sin(t*14))*.03; }
+    else if(t < K(4)){ s.arm = "phone"; s.item = "phone"; s.screen = 1; s.mouth = t < K(3) ? "flat" : "shock"; s.brow = -1; s.tear = t > K(3) + .3 ? 1 : 0; }
+    else { s.arm = t > K(4) + 1.6 ? "up" : "rest"; s.mouth = "flat"; s.brow = 1; s.hat = ease(clamp((t - K(4) - 1.0)/.5)); }
+    drawSquirrel(sq, s); place(sq, x, 0, z, -1, .78);
+    // the jay: three swoops on the pile, then hovers with its phone
+    const per = (E(1) + .4 - K(1))/3;
+    SW3.forEach((ts,i)=>{ const u = (t - ts)/per; if(u < 0 || u > 1) return; jay.root.visible = true; j.pose = "fly"; j.item = u > .45 ? "acorn" : null;
+      const A = [1.2, 2.3, 1.1], B = [PILE[0] + .2, .5, PILE[1] + .1], C = [-6, 2.6, .4]; const w = u < .45 ? u/.45 : (u - .45)/.55;
+      const p = u < .45 ? A.map((a,k)=>lerp(a, B[k], ease(w))) : B.map((b,k)=>lerp(b, C[k], w*w));
+      drawJay(jay, j); place(jay, p[0], p[1] - .35, p[2], -1, .62); });
+    if(t > K(2) - .3 && t < E(4) - .2){ jay.root.visible = true; j.pose = "fly"; j.item = "phone"; j.typing = t < K(3); j.beakOpen = t > K(3) - .1 && t < E(3) + 1.2 ? .6 + .4*Math.sin(t*20) : 0; j.brow = 1;
+      const fin = ease(clamp((t - K(2) + .3)/.6)), out = ease(clamp((t - E(4) + 1.2)/1.0)); drawJay(jay, j); place(jay, lerp(-.2, -1.35, fin) + out*-1.0, 1.05 + out*2.2, 1.4, -1, .62); }
+  } else if(t < K(19) - .2){                                                    // the build, with the squirrel as foreman
+    s.hat = 1; s.arm = "point"; s.mouth = "smile"; s.brow = 0;
+    let x = -1.85, z = 2.0, face = 1;
+    if(t > K(12) - .3){ x = -1.32; z = 2.45; s.arm = t > SW - .4 && t < SW + .6 ? "point" : "rest"; s.mouth = t > SW + .8 ? "smug" : "flat"; }
+    if(preview){ s.arm = "up"; s.mouth = "smile"; }
+    drawSquirrel(sq, s); place(sq, x, 0, z, face, .78);
+  } else {                                                                      // night: the jay and the drill
+    sq.root.visible = t > K(22) - .4;
+    if(sq.root.visible){ s.hat = 0; s.arm = "phone"; s.item = "phone"; s.screen = 1; s.typing = t < K(23); s.mouth = "smug"; s.brow = 1; s.glasses = t > K(23) - .1 ? 1 : 0;
+      drawSquirrel(sq, s); const wi = ease(clamp((t - K(22) + .4)/.8)); place(sq, lerp(-2.4, -1.05, wi), 0, 1.95, 1, .78); }
+    jay.root.visible = true; j.lamp = 1; j.brow = 1;
+    const HOLE = new T.Vector3(0, DCY - .08, VZ1 + .03);
+    if(t < K(21) - .1){ j.pose = "stand"; const arrive = ease(clamp((t - K(19) - .2)/1.2)); j.hop = Math.abs(Math.sin(t*9))*.03*(1 - arrive);
+      j.beakOpen = t > K(20) - .3 && t < GL2 ? .2 : 0; j.wingUp = t > DRILL2 && t < GL2 ? .1*Math.sin(t*40) : 0;
+      drawJay(jay, j); placeAt(jay, new T.Vector3(lerp(1.6, .05, arrive), HOLE.y, HOLE.z + .42 + (1 - arrive)*.4), BEAK[0], BEAK[1], camera.position.x > 0 ? 1 : -1, .62);
+      drill.visible = true; const push = t > DRILL2 ? ease(clamp((t - DRILL2)/.6))*.06 : 0;
+      drill.position.set(HOLE.x + (t > DRILL2 && t < GL2 + .4 ? .006*Math.sin(t*95) : 0), HOLE.y, HOLE.z + .3 - push); drill.rotation.set(0, 0, 0); bit.rotation.z = t > DRILL2 ? t*80 : 0;
+      if(arrive < .99){ drill.position.x += lerp(1.6, .05, arrive) - .05; } }
+    else { j.pose = "stuck"; j.eyes = "wide"; j.sweat = 1; j.brow = -1; drawJay(jay, j); placeAt(jay, HOLE, BEAK[0], BEAK[1], camera.position.x > 0 ? 1 : -1, .62);
+      drill.visible = true; drill.position.set(.45, .06, 1.55); drill.rotation.set(0, .8, Math.PI/2); bit.rotation.z = 0; }
+    headL.intensity = 1.4*nf; jay.card.updateMatrixWorld(true); const hp = new T.Vector3(.38 - (PB[0]+PB[2])/2, .8 - (PB[3]+PB[1])/2, .05); jay.card.localToWorld(hp); headL.position.copy(hp);
+  }
+  if(jay.root.visible === false){ jay.root.position.y = -50; }
+  oneAcorn.visible = false;
+  renderer.render(scene, camera);
+
+  // ── overlays ──
+  let o = nf > 0 ? '<div style="position:absolute;inset:0;background:radial-gradient(ellipse at 50% 45%, rgba(20,30,80,'+(.12*nf).toFixed(3)+') 0%, rgba(8,12,40,'+(.5*nf).toFixed(3)+') 100%)"></div>' : "";
+  // the acorn counter
+  if(t < E(3) + .4){ const n = Math.max(0, Math.round(400*pileU)); o += hud(t, .25, E(3) + .4, '🌰 ACORNS: '+n, n < 400 ? "bad" : "good", HT + (t > K(3) - .2 ? 2 : 0), 1.5); }
+  SW3.forEach((ts,i)=>{ const tp = ts + .45*(E(1)+.4-K(1))/3; o += popAt(t, tp, toScreen(PILE[0], .9, PILE[1]), "−133", "#ff4b3e", 1.6, .7, -8); });
+  o += popAt(t, K(1) + .05, toScreen(-2.15, 1.1, 1.8), "HEY!", "#fff", 1.6, .8, 6);
+  // the comments
+  COMMENTS.forEach(([a,b,txt,likes,ago])=>{ o += card(t, a, b, commentHtml("jay", JH, ago, txt, likes), P ? 3 : 3); });
+  if(t > K(22) - .2){ o += card(t, K(22) - .2, TOTAL + 2, commentHtml("jay", JH, "1d ago", "im literally him. i WILL get in", "1.1K"), P ? 3 : 3);
+    o += card(t, K(23) - .2, TOTAL + 2, commentHtml("sq", '@nutvault <span style="background:#1d1830;color:#fff;border-radius:.6em;padding:0 .4em">creator</span>', "just now", "skill issue 💀", "98K", ' <span style="color:#ff4b6e">❤</span>'), P ? 16.5 : 21, P ? 10 : 6); }
+  // the vault
+  if(t > K(5) && t < K(6) + .4){ const sc = back(clamp((t - K(5) - .25)/.3)); o += marker(toScreen(0, VH + .9, .3), '<div class="stamp" style="font-size:2.0em;background:#1d2a3a;color:#e8c24a">BANK VAULT</div>', 1, 'transform:translate(-50%,-50%) rotate(-5deg) scale('+sc.toFixed(3)+')');
+    o += sparkles(toScreen(0, 1.0, 1.0), clamp((t - K(5) - .1)/1.0), 10, "#fff3a0", 14); }
+  if(t > K(6) + .35 && t < K(6) + 1.0) o += popAt(t, K(6) + .4, toScreen(0, .8, .5), "rewind…", "#fff", 1.4, .6, -4);
+  o += hud(t, K(7) - .1, K(10) - .3, 'STEP 1 · THE WALLS', "good", HT, 1.45);
+  o += hud(t, K(10) - .1, K(13) - .3, 'STEP 2 · THE DOOR', "good", HT, 1.45);
+  o += hud(t, K(13) - .1, K(15) - .3, 'STEP 3 · THE BOLTS', "good", HT, 1.45);
+  o += hud(t, K(15) - .1, K(17) - .3, 'STEP 4 · THE TIME LOCK', "good", HT, 1.45);
+  o += hud(t, K(17) - .1, K(19) - .4, 'STEP 5 · THE RELOCKER', "good", HT, 1.45);
+  const lab = (a, b, xy, txt, kind, rot) => (t > a && t < b) ? label(xy, txt, kind, back(clamp((t - a)/.25))*clamp((b - t)/.2), rot) : "";
+  o += lab(K(8) + .1, wt(8,"grid") - .3, toScreen(0, 1.3, VZ1), 'CONCRETE', "good", -3);
+  o += lab(wt(8,"steel") - .2, E(8) + .8, toScreen(VW/2 - .1, 1.45, -.4), 'STEEL REBAR', "good", 3);
+  if(t > K(9) + 1.1 && t < E(9) + .3){ const hp = toScreen(VW/2 - .12, .85, .15); [K(9)+1.15, K(9)+1.9, K(9)+2.6].forEach((ts,k)=>{ o += sparkBurst(hp, t, ts, 12); o += popAt(t, ts, [hp[0] - 6, hp[1] - 8 - k*3], k%2 ? "TINK!" : "CLANK!", "#ffd24a", 1.7, .55, -8 + k*8); });
+    o += lab(K(9) + 1.3, E(9) + .3, [hp[0], hp[1] + 12], '✗ HITS STEEL', "bad", 2); }
+  o += lab(K(11) + .5, wt(11,"up") - .1, doorPt(0, DR + .1, -.15), '5 LAYERS OF STEEL', "good", -3);
+  o += lab(wt(11,"three") - .1, wt(11,"and") - .1, doorPt(0, DR + .12, -.15), '3 FEET THICK', "good", -3);
+  if(t > wt(11,"twenty") - .1 && t < E(11) + .5){ o += marker(doorPt(0, -DR - .1, 0), '<div class="stamp" style="font-size:1.7em;background:#1d1830">20+ TONS</div>', 1, 'transform:translate(-50%,-50%) rotate(-6deg) scale('+back(clamp((t - wt(11,"twenty") + .1)/.3)).toFixed(3)+')'); }
+  o += lab(wt(12,"one") - .3, E(12) + .7, pupPt(sq, .48, .75), '☝️ ONE FINGER', "good", -4);
+  o += popAt(t, SW + 1.05, doorPt(0, 0, .2), "CLUNK.", "#fff", 1.8, .7, -5);
+  o += lab(wt(14,"dozen") - .1, wt(14,"deep") - .1, doorPt(0, DR + .25, 0), '12 STEEL BOLTS', "good", -3);
+  o += lab(wt(14,"deep") - .1, E(14) + .3, doorPt(.75, -.2, -.2), 'INTO THE FRAME', "good", 3);
+  o += lab(K(16) + .2, SETT - .1, doorPt(0, .45, DBACK), '⏰ 3 CLOCKS', "good", -3);
+  if(t > SETT + 1.1 && t < E(16) + .3){ const rem = Math.max(0, 8*3600 - (t - SETT - 1.1)*1), hh = Math.floor(rem/3600), mm = Math.floor(rem/60)%60, ss = Math.floor(rem)%60;
+    o += hud(t, SETT + 1.1, E(16) + .3, '🔒 OPENS IN '+hh+':'+String(mm).padStart(2,"0")+':'+String(ss).padStart(2,"0"), "bad", HT + 6, 1.4); }
+  o += lab(54.7, E(16) + .3, doorPt(-.05, -.42, DBACK), '✓ RIGHT CODE', "good", -4);
+  o += lab(55.35, E(16) + .3, doorPt(.05, -.62, DBACK), '✗ STILL LOCKED', "bad", 3);
+  o += lab(K(18) + .2, DRILL1 - .1, doorPt(0, -.32, DBACK), 'GLASS PLATE', "good", -3);
+  if(t > DRILL1 && t < GL1) o += sparkBurst(doorPt(0, -.08, DBACK - .1), t, DRILL1 + ((t - DRILL1)*4|0)/4, 8);
+  o += popAt(t, GL1, doorPt(.1, .05, DBACK - .1), "SMASH!", "#9fe0ff", 1.9, .7, -6);
+  o += popAt(t, RB1, doorPt(.3, -.6, DBACK), "SLAM!", "#ff4b3e", 1.9, .7, 6);
+  o += lab(RB1 + .3, 66.0, doorPt(0, -.78, DBACK), 'EXTRA BOLTS', "bad", -3);
+  o += lab(66.0, E(18) + .4, doorPt(0, -.78, DBACK), '🔒 LOCKSMITH ONLY', "bad", -3);
+  // night
+  o += hud(t, K(19) + .1, K(20) + .7, '🌙 2:47 AM', "bad", HT, 1.45);
+  if(t > DRILL2 && t < K(20) + .8){ const hp = toScreen(0, DCY - .08, VZ1 + .05); o += sparkBurst(hp, t, DRILL2 + ((t - DRILL2)*5|0)/5, 10); o += popAt(t, DRILL2 + .05, [hp[0] + 8, hp[1] - 10], "BRRRRR", "#ffd24a", 1.6, .7, -6); }
+  o += popAt(t, GL2, doorPt(.1, .05, DBACK - .1), "SMASH!", "#9fe0ff", 2.0, .7, -6);
+  o += popAt(t, RB2, doorPt(.3, -.6, DBACK), "SLAM!", "#ff4b3e", 2.0, .7, 6);
+  o += popAt(t, RB2 + .25, doorPt(-.3, .5, DBACK), "SLAM!", "#ff4b3e", 1.7, .6, -8);
+  if(t > K(21) - .1){ o += lab(K(21) + .2, TOTAL + 1, pupPt(jay, .05, .95), '✗ STUCK', "bad", 4); o += popAt(t, K(21) + .9, pupPt(jay, -.2, .5), "mmmf!!", "#fff", 1.4, .8, -6); o += popAt(t, K(22) + .4, pupPt(jay, -.3, .7), "MMMF!", "#fff", 1.4, .8, 6); }
+  o += captions(t);
+  ov.innerHTML = o;
+}
+window.TOTAL = TOTAL; window.renderAt = renderAt;
+window.ready = Promise.all([document.fonts.load("700 60px Fredoka"), document.fonts.load("700 60px Caveat"), document.fonts.load("900 40px Nunito"), document.fonts.load("800 40px Nunito")]).then(()=>{ renderAt(0); });
+
+</script>
+</body></html>
